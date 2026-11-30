@@ -336,6 +336,7 @@ public class WaitlistOffersController : ControllerBase
 
         offer.Status = answer;
         offer.UpdatedAt = DateTime.UtcNow;
+        offer.WaitlistEntry.status = WaitlistStatus.Cancelled;
 
         await _context.SaveChangesAsync();
 
@@ -377,7 +378,9 @@ public class WaitlistOffersController : ControllerBase
             );
 
             var waitlistEntry = await _context.WaitlistEntries
-                .Where(e => e.RoomId == offer.Booking.RoomId &&
+                .Where(e => 
+                    e.status == WaitlistStatus.Pending &&
+                    e.RoomId == offer.Booking.RoomId &&
                     e.RequestedStart < offer.Booking.BookingEnd &&
                     e.RequestedEnd > offer.Booking.BookingStart &&
                     e.status == WaitlistStatus.Pending)

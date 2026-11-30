@@ -93,7 +93,9 @@ public class RoomEquipmentController : ControllerBase
     [HttpPost("create")]
     public async Task<IActionResult> Create(RoomEquipmentCreateDTO dto)
     {
-        var room = await _context.Rooms.FindAsync(dto.RoomId);
+        var room = await _context.Rooms
+        .Include(r => r.Category)
+        .FirstOrDefaultAsync(r => r.Id == dto.RoomId);
         if (room == null)
         {
             return BadRequest("Room does not exist.");
