@@ -6,6 +6,5 @@ public class BookingRequestUpdateDTO
     public DateTime BookedFrom { get; set; } = DateTime.MinValue;
     public DateTime BookedTo { get; set; } = DateTime.MinValue;
     public string Comment { get; set; } = string.Empty;
-    public RequestStatus Status { get; set; }
     public int ParticipantCount { get; set; } = 0;
 }

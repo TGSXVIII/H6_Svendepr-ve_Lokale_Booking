@@ -148,10 +148,13 @@ public class BookingsController : ControllerBase
         }
  
         var room = await _context.Rooms.FindAsync(dto.RoomId);
-        if (room == null)
+        if (room == null || !room.isActive)
         {
-            return BadRequest("Room does not exist.");
+            return BadRequest("Rummet eksistere ikke eller er ikke tilgængeligt for booking.");
         }
+
+        if(dto.ParticipantCount <= 0)
+            return BadRequest("Der skal mindst være 1 deltager.");
 
         if (dto.BookingStart >= dto.BookingEnd)
         {
@@ -164,11 +167,12 @@ public class BookingsController : ControllerBase
         }
 
         if (await _context.Bookings.AnyAsync(b =>
+            b.Status != BookingStatus.Cancelled &&
             b.RoomId == dto.RoomId &&
             b.BookingStart < dto.BookingEnd &&
             b.BookingEnd > dto.BookingStart))
         {
-            return BadRequest("The room is already booked during this period.");
+            return BadRequest("Rummet er allerede booket i den periode.");
         }
  
         var newBooking = new Bookings
@@ -188,22 +192,38 @@ public class BookingsController : ControllerBase
         _context.Bookings.Add(newBooking);
         await _context.SaveChangesAsync();
 
-        await _emailService.SendEmailAsync(
-            user.Email,
-            "Booking oprettet - MercBooking",
-            $"""
-            <h2>Din booking er blevet oprettet!</h2>
-            <p>Rum: {newBooking.Room.Name}</p>
-            <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(newBooking.BookingStart, TimeZoneInfo.Local)}</p>
-            <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(newBooking.BookingEnd, TimeZoneInfo.Local)}</p>
-            """
-        );
+        bool emailSent = true;
+
+        try
+        {
+            
+            await _emailService.SendEmailAsync(
+                user.Email,
+                "Booking oprettet - MercBooking",
+                $"""
+                <h2>Din booking er blevet oprettet!</h2>
+                <p>Rum: {newBooking.Room.Name}</p>
+                <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(newBooking.BookingStart, TimeZoneInfo.Local)}</p>
+                <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(newBooking.BookingEnd, TimeZoneInfo.Local)}</p>
+                """
+            );
+        }
+        catch
+        {
+            emailSent = false;
+        }
  
         return CreatedAtAction(
             nameof(GetById),
             new { id = newBooking.Id },
-            newBooking
-        );
+            new
+            {
+                Booking = newBooking,
+                EmailSent = emailSent,
+                Message = emailSent
+                    ? "Booking oprettet og en mail er sendt til dig."
+                    : "Booking oprettet, men mailen fejlede i at blive sendt."
+            });
     }
  
     // PUT: api/Bookings/5
@@ -211,27 +231,61 @@ public class BookingsController : ControllerBase
     [HttpPut("update/{id}")]
     public async Task<IActionResult> Update(int id, BookingUpdateDTO dto)
     {
-        var booking = await _context.Bookings.FindAsync(id);
+        var booking = await _context.Bookings
+            .Include(b => b.User)
+            .Include(b => b.Room)
+            .FirstOrDefaultAsync(b => b.Id == id);
  
         if (booking == null)
             return NotFound();
+
+        if(dto.BookingEnd == DateTime.MinValue)
+            dto.BookingEnd = booking.BookingEnd;
+
+        if(dto.BookingStart == DateTime.MinValue)
+            dto.BookingStart = booking.BookingStart;
+
+        if (dto.BookingStart >= dto.BookingEnd)
+            return BadRequest("Booking start skal være før booking slut.");
+
+        if (dto.BookingStart < DateTime.UtcNow)
+            return BadRequest("Booking start skal være i fremtiden.");
         
         DateTime oldStart = DateTime.MinValue;
-        if(booking.BookingStart != dto.BookingStart && dto.BookingStart != DateTime.MinValue)
+        if(booking.BookingStart != dto.BookingStart)
             oldStart = booking.BookingStart;
 
         DateTime oldEnd = DateTime.MinValue;
-        if(booking.BookingEnd != dto.BookingEnd && dto.BookingEnd != DateTime.MinValue)
+        if(booking.BookingEnd != dto.BookingEnd)
             oldEnd = booking.BookingEnd;
 
-        booking.RoomId = dto.RoomId != 0 ? dto.RoomId : booking.RoomId;
+        dto.RoomId = dto.RoomId != 0 ? dto.RoomId : booking.RoomId;
+
+        var newRoom = await _context.Rooms.FindAsync(dto.RoomId);
+
+        if (newRoom == null || !newRoom.isActive)
+            return BadRequest("Rummet eksisterer ikke eller er ikke tilgængeligt.");
+
+        if(await _context.Bookings.AnyAsync(b => 
+        b.Id != booking.Id &&
+        b.Status != BookingStatus.Cancelled &&
+        b.RoomId == dto.RoomId &&
+        b.BookingStart < dto.BookingEnd &&
+        b.BookingEnd > dto.BookingStart
+        ))
+            return BadRequest("Rummet er allerede booked i den periode");
+
+        booking.RoomId = dto.RoomId;
+        booking.Room = newRoom;
         booking.BookingStart = dto.BookingStart != DateTime.MinValue ? dto.BookingStart : booking.BookingStart;
         booking.BookingEnd = dto.BookingEnd != DateTime.MinValue ? dto.BookingEnd : booking.BookingEnd;
         booking.Comment = dto.Comment != string.Empty ? dto.Comment : booking.Comment;
-        booking.Status = dto.Status;
         booking.ParticipantCount = dto.ParticipantCount != 0 ? dto.ParticipantCount : booking.ParticipantCount;
         booking.UpdatedAt = DateTime.UtcNow;
- 
+        if (dto.Status.HasValue)
+            booking.Status = dto.Status.Value;
+        
+
         await _context.SaveChangesAsync();
 
         string startChanges = booking.BookingStart.ToString();
@@ -252,28 +306,39 @@ public class BookingsController : ControllerBase
                 <p>New end time: {TimeZoneInfo.ConvertTimeFromUtc(booking.BookingEnd, TimeZoneInfo.Local)}</p>
                 """;
         }
+
+        bool mailsent = true;
+        try
+        {
+            await _emailService.SendEmailAsync(
+                booking.User.Email,
+                "Booking Opdateret - MercBooking",
+                $"""
+                <h2>Din booking er blevet opdateret</h2>
+                <p>Rum: {booking.Room.Name}</p>
+                <p>Start: </p>
+                <P>{startChanges} </P>
+                <p>Slut: </p>
+                <p>{endChanges} </P>
+                """
+            );
+        }
+        catch
+        {
+            mailsent = false;
+        }
     
-        await _emailService.SendEmailAsync(
-            booking.User.Email,
-            "Booking Opdateret - MercBooking",
-            $"""
-            <h2>Din booking er blevet opdateret</h2>
-            <p>Rum: {booking.Room.Name}</p>
-            <p>Start: </p>
-            <P>{startChanges} </P>
-            <p>Slut: </p>
-            <p>{endChanges} </P>
-            """
-        );
-    
-        return Ok("Booking updated.");
+        return Ok(mailsent ? "Booking opdateret." : "Booking opdateret, men mail fejlede.");
+        
     }
 
     [Authorize]
     [HttpPut("Cancel/{id}")]
     public async Task<IActionResult> Cancel(int id)
     {
-        var booking = await _context.Bookings.FindAsync(id);
+        var booking = await _context.Bookings.Include(b => b.User)
+            .Include(b => b.Room)
+            .FirstOrDefaultAsync(b => b.Id == id);
 
         if (booking == null)
             return NotFound();
@@ -285,28 +350,44 @@ public class BookingsController : ControllerBase
 
         if (booking.UserId != userId && !User.IsInRole("Admin"))
             return Forbid();
+        
+        if (booking.BookingEnd < DateTime.UtcNow)
+            return BadRequest("Denne booking er allerede over");
+
+        if (booking.Status == BookingStatus.Cancelled)
+            return BadRequest("Booking er allerede annuleret.");
 
         booking.Status = BookingStatus.Cancelled;
         booking.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
 
-        await _emailService.SendEmailAsync(
-            booking.User.Email,
-            "Booking anulleret - MercBooking",
-            $"""
-            <h2>Din booking er blevet aflyst</h2>
-            <p>Rum: {booking.Room.Name}</p>
-            <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(booking.BookingStart, TimeZoneInfo.Local)}</p>
-            <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(booking.BookingEnd, TimeZoneInfo.Local)}</p>
-            """
-        );
+        bool mailsent = true;
+        try
+        {
+            await _emailService.SendEmailAsync(
+                booking.User.Email,
+                "Booking anulleret - MercBooking",
+                $"""
+                <h2>Din booking er blevet aflyst</h2>
+                <p>Rum: {booking.Room.Name}</p>
+                <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(booking.BookingStart, TimeZoneInfo.Local)}</p>
+                <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(booking.BookingEnd, TimeZoneInfo.Local)}</p>
+                """
+            );
+        }
+        catch
+        {
+            mailsent = false;
+        }
 
         var waitlistEntry = await _context.WaitlistEntries
-            .Where(e => e.RoomId == booking.RoomId &&
-                        e.RequestedStart < booking.BookingEnd &&
-                        e.RequestedEnd > booking.BookingStart &&
-                        e.status == WaitlistStatus.Pending)
+            .Include(e => e.User)
+            .Where(e => 
+                e.RoomId == booking.RoomId &&
+                e.RequestedStart < booking.BookingEnd &&
+                e.RequestedEnd > booking.BookingStart &&
+                e.status == WaitlistStatus.Pending)
             .OrderBy(e => e.CreatedAt)
             .FirstOrDefaultAsync();
 
@@ -324,6 +405,9 @@ public class BookingsController : ControllerBase
             _context.WaitlistOffers.Add(newOffer);
             await _context.SaveChangesAsync();
 
+            try
+            {
+                
             await _emailService.SendEmailAsync(
                 waitlistEntry.User.Email,
                 "Nyt venteliste offer - MercBooking",
@@ -336,9 +420,14 @@ public class BookingsController : ControllerBase
                 <p>Log ind på MercBooking for at acceptere eller afvise tilbuddet.</p>
                 """
             );
+            }
+            catch
+            {
+                mailsent = false;
+            }
         }
 
-        return NoContent();
+        return Ok (mailsent ? "Booking annuleret" : "Booking annuleret, men mail fejlede i at sende");
     }
 
     // DELETE: api/Bookings/5
@@ -356,7 +445,7 @@ public class BookingsController : ControllerBase
         if (!int.TryParse(userIdClaim, out var userId))
             return Unauthorized();
  
-        if (booking.User.Id != userId && !User.IsInRole("Admin"))
+        if (booking.UserId != userId && !User.IsInRole("Admin"))
             return Forbid();
  
         _context.Bookings.Remove(booking);
