@@ -15,11 +15,12 @@
     <link rel="stylesheet" href="../CSS/notifications.css">
     <link rel="stylesheet" href="../CSS/confirmation.css">
 
-    <script src="../JavaScript/confirmation.js" defer></script>
     <script src="../JavaScript/notifications.js" defer></script>
+    <script src="../JavaScript/bookingNotifications.js" defer></script>
     <script src="../JavaScript/session.js" defer></script>
     <script src="../JavaScript/script.js" defer></script>
     <script src="../JavaScript/loader.js" defer></script>
+    <script src="../JavaScript/confirmation.js" defer></script>
     <script src="../JavaScript/administration.js" defer></script>
 </head>
 
@@ -270,6 +271,49 @@
                 Lokalet er aktivt
             </label>
 
+            <fieldset id="roomEquipmentFields" class="admin-equipment">
+                <legend>Udstyr i lokalet</legend>
+
+                <p class="admin-equipment-help">
+                    Angiv antal. Skriv 0, hvis lokalet ikke har udstyret.
+                </p>
+
+                <p id="roomEquipmentMessage" role="status"></p>
+
+                <div id="roomEquipmentList" class="admin-equipment-list"></div>
+
+                <button
+                    id="retryRoomEquipment"
+                    class="button button-secondary"
+                    type="button"
+                    hidden
+                >
+                    Hent udstyr igen
+                </button>
+
+                <div class="admin-equipment-create">
+                    <div class="form-field">
+                        <label for="newEquipmentName">Ny udstyrstype</label>
+                        <input
+                            id="newEquipmentName"
+                            type="text"
+                            placeholder="Eksempelvis projektor"
+                            autocomplete="off"
+                        >
+                    </div>
+
+                    <button
+                        id="createEquipmentType"
+                        class="button button-secondary"
+                        type="button"
+                    >
+                        Opret udstyrstype
+                    </button>
+                </div>
+
+                <p id="equipmentCreateMessage" role="status"></p>
+            </fieldset>
+
             <p id="editorMessage" role="status"></p>
 
             <div class="admin-dialog-actions">
@@ -292,41 +336,170 @@
         </form>
     </dialog>
 
-    <!-- Bekræftelse af sletning -->
     <dialog
-        id="deleteDialog"
+        id="userEditor"
         class="admin-dialog"
-        aria-labelledby="deleteTitle"
+        aria-labelledby="userEditorTitle"
     >
-        <h2 id="deleteTitle">Slet lokale?</h2>
+        <form id="userEditorForm">
+            <div class="admin-dialog-heading">
+                <h2 id="userEditorTitle">Rediger bruger</h2>
 
-        <p id="deleteSummary"></p>
+                <button
+                    id="closeUserEditor"
+                    class="admin-close"
+                    type="button"
+                    aria-label="Luk brugerredigering"
+                >&times;</button>
+            </div>
 
-        <p>
-            Handlingen kan ikke fortrydes. Du kan i stedet gøre
-            lokalet inaktivt via Rediger.
-        </p>
+            <div class="admin-form-grid">
+                <div class="form-field">
+                    <label for="editUsername">Brugernavn</label>
+                    <input
+                        id="editUsername"
+                        type="text"
+                        autocomplete="off"
+                        spellcheck="false"
+                        required
+                    >
+                </div>
 
-        <p id="deleteMessage" role="status"></p>
+                <div class="form-field">
+                    <label for="editUserEmail">E-mail</label>
+                    <input
+                        id="editUserEmail"
+                        type="email"
+                        autocomplete="off"
+                        required
+                    >
+                </div>
+            </div>
 
-        <div class="admin-dialog-actions">
-            <button
-                id="cancelDelete"
-                class="button button-secondary"
-                type="button"
-                autofocus
+            <p id="userEditorMessage" role="status"></p>
+
+            <div class="admin-dialog-actions">
+                <button
+                    id="cancelUserEditor"
+                    class="button button-secondary"
+                    type="button"
+                >
+                    Fortryd
+                </button>
+
+                <button id="saveUser" class="button" type="submit">
+                    Gem ændringer
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog
+        id="adminPasswordDialog"
+        class="admin-dialog"
+        aria-labelledby="adminPasswordTitle"
+        aria-describedby="adminPasswordDescription"
+    >
+        <form id="adminPasswordForm">
+            <input
+                id="adminPasswordAccount"
+                type="text"
+                name="username"
+                autocomplete="username"
+                aria-label="Brugernavn for den valgte konto"
+                readonly
+                hidden
             >
-                Behold lokale
-            </button>
+            <div class="admin-dialog-heading">
+                <h2 id="adminPasswordTitle">Skift adgangskode</h2>
 
-            <button
-                id="confirmDelete"
-                class="button admin-danger"
-                type="button"
-            >
-                Slet lokale
-            </button>
-        </div>
+                <button
+                    id="closeAdminPassword"
+                    class="admin-close"
+                    type="button"
+                    aria-label="Luk adgangskodeformular"
+                >&times;</button>
+            </div>
+
+            <p id="adminPasswordDescription"></p>
+
+            <dl class="admin-password-user">
+                <div>
+                    <dt>Bruger</dt>
+                    <dd id="adminPasswordUsername"></dd>
+                </div>
+
+                <div>
+                    <dt>E-mail</dt>
+                    <dd id="adminPasswordEmail"></dd>
+                </div>
+            </dl>
+
+            <fieldset id="adminPasswordFields" class="admin-password-fields">
+                <legend class="admin-sr-only">Ny adgangskode</legend>
+
+                <div class="form-field">
+                    <label for="adminNewPassword">Ny adgangskode</label>
+
+                    <input
+                        id="adminNewPassword"
+                        type="password"
+                        autocomplete="new-password"
+                        aria-describedby="adminPasswordRequirements"
+                        required
+                    >
+                </div>
+
+                <ul
+                    id="adminPasswordRequirements"
+                    class="admin-password-requirements"
+                >
+                    <li id="adminPasswordLength">Mindst 8 tegn</li>
+                    <li id="adminPasswordUppercase">Mindst ét stort bogstav</li>
+                    <li id="adminPasswordSpecial">Mindst ét specialtegn</li>
+                </ul>
+
+                <div class="form-field">
+                    <label for="adminRepeatPassword">Gentag adgangskode</label>
+
+                    <input
+                        id="adminRepeatPassword"
+                        type="password"
+                        autocomplete="new-password"
+                        aria-describedby="adminPasswordMatch"
+                        required
+                    >
+                </div>
+
+                <p id="adminPasswordMatch" role="status"></p>
+
+                <label class="admin-checkbox">
+                    <input id="adminShowPassword" type="checkbox">
+                    Vis adgangskoder
+                </label>
+            </fieldset>
+
+            <div class="admin-dialog-actions">
+
+            <div class="admin-dialog-actions">
+                <button
+                    id="cancelAdminPassword"
+                    class="button button-secondary"
+                    type="button"
+                >
+                    Luk
+                </button>
+
+                <button
+                    id="submitAdminPassword"
+                    class="button"
+                    type="submit"
+                    aria-describedby="adminPasswordAvailability"
+                >
+                    Gem adgangskode
+                </button>
+            </div>
+        </form>
     </dialog>
 </body>
 </html>

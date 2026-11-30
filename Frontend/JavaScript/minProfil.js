@@ -1,13 +1,25 @@
 (() => {
-    const profileContent = document.getElementById("profileContent");
-    const profileMessage = document.getElementById("profileMessage");
-    const profileAvatar = document.getElementById("profileAvatar");
-    const profileName = document.getElementById("profileName");
-    const profileRole = document.getElementById("profileRole");
-    const profileUsername = document.getElementById("profileUsername");
-    const profileEmail = document.getElementById("profileEmail");
-    const profileRoleDetail = document.getElementById("profileRoleDetail");
-    const retryProfile = document.getElementById("retryProfile");
+    const get = id => document.getElementById(id);
+    const apiUrl = "http://localhost:5265/api/users";
+
+    const content = get("profileContent");
+    const message = get("profileMessage");
+    const retry = get("retryProfile");
+    const editButton = get("editProfile");
+
+    const editor = get("profileEditor");
+    const editForm = get("profileEditForm");
+    const editUsername = get("editProfileUsername");
+    const editEmail = get("editProfileEmail");
+    const editMessage = get("profileEditMessage");
+
+    const passwordForm = get("profilePasswordForm");
+    const passwordUsername = get("profilePasswordUsername");
+    const oldPassword = get("profileOldPassword");
+    const newPassword = get("profileNewPassword");
+    const repeatPassword = get("profileRepeatPassword");
+    const showPassword = get("profileShowPassword");
+    const passwordMessage = get("profilePasswordMessage");
 
     const roleLabels = {
         Student: "Elev",
@@ -15,29 +27,154 @@
         Admin: "Administrator"
     };
 
+    let currentUser = null;
+    let profileToken = null;
     let loading = false;
+    let saving = false;
 
     function redirectToLogin() {
         clearLogin();
         window.location.replace("login.html");
     }
 
+    function sessionMatches(token) {
+        return sessionStorage.getItem("mercBookingToken") === token;
+    }
+
+    function requireProfileSession() {
+        if (!hasActiveLogin()) {
+            redirectToLogin();
+            throw new Error("Log ind igen for at fortsætte.");
+        }
+
+        if (!currentUser || !sessionMatches(profileToken)) {
+            throw new Error("Dit login er ændret. Genindlæs siden.");
+        }
+    }
+
+    async function request(path, token, method = "GET", body) {
+        const headers = {
+            Authorization: `Bearer ${token}`
+        };
+
+        if (body !== undefined) {
+            headers["Content-Type"] = "application/json";
+        }
+
+        const response = await fetch(`${apiUrl}${path}`, {
+            method,
+            headers,
+            cache: "no-store",
+            body: body === undefined ? undefined : JSON.stringify(body)
+        });
+
+        if (!sessionMatches(token)) {
+            throw new Error("Dit login er ændret. Genindlæs siden.");
+        }
+
+        if (response.status === 401) {
+            redirectToLogin();
+            throw new Error("Din session er udløbet.");
+        }
+
+        if (!response.ok) {
+            let detail = "";
+
+            // Vis læsbare fejl, men ikke interne serverfejl.
+            if ([400, 403, 404, 409, 422].includes(response.status)) {
+                const text = await response.text();
+
+                try {
+                    const data = JSON.parse(text);
+
+                    if (typeof data === "string") {
+                        detail = data;
+                    } else if (data?.errors) {
+                        detail = Object.values(data.errors)
+                            .flat()
+                            .join(" ");
+                    } else {
+                        detail = data?.detail || data?.title || "";
+                    }
+                } catch {
+                    if (!text.trimStart().startsWith("<")) {
+                        detail = text;
+                    }
+                }
+            }
+
+            if (!sessionMatches(token)) {
+                throw new Error("Dit login er ændret. Genindlæs siden.");
+            }
+
+            throw new Error(
+                detail ||
+                `Handlingen kunne ikke bekræftes (HTTP ${response.status}).`
+            );
+        }
+
+        if (method !== "GET") return;
+
+        const data = await response.json();
+
+        if (!sessionMatches(token)) {
+            throw new Error("Dit login er ændret. Genindlæs siden.");
+        }
+
+        return data;
+    }
+
+    function errorText(error) {
+        return error instanceof TypeError
+            ? "Forbindelsen blev afbrudt. Ændringen kunne ikke bekræftes."
+            : error.message;
+    }
+
+    function renderProfile() {
+        const roleLabel = roleLabels[currentUser.role];
+
+        get("profileName").textContent = currentUser.username;
+        get("profileUsername").textContent = currentUser.username;
+        get("profileRole").textContent = roleLabel;
+        get("profileRoleDetail").textContent = roleLabel;
+
+        get("profileEmail").textContent =
+            currentUser.email?.trim() || "Ikke angivet";
+
+        get("profileAvatar").textContent = [...currentUser.username.trim()]
+            .slice(0, 2)
+            .join("")
+            .toLocaleUpperCase("da-DK");
+    }
+
+    function updateHeaderName() {
+        const header = get("headerUsername");
+
+        if (header && currentUser && sessionMatches(profileToken)) {
+            header.textContent = currentUser.username;
+        }
+    }
+
     async function loadProfile() {
-        if (loading) return;
+        if (loading || saving) return;
 
         if (!hasActiveLogin()) {
             redirectToLogin();
             return;
         }
 
-        loading = true;
-        profileContent.hidden = true;
-        profileContent.setAttribute("aria-busy", "true");
-        retryProfile.hidden = true;
-        retryProfile.disabled = true;
-        profileMessage.textContent = "";
-
         const token = sessionStorage.getItem("mercBookingToken");
+        loading = true;
+        currentUser = null;
+        profileToken = null;
+
+        content.hidden = true;
+        content.setAttribute("aria-busy", "true");
+        retry.hidden = true;
+        retry.disabled = true;
+        editButton.disabled = true;
+        message.textContent = "";
+
         let stopLoading = () => {};
 
         try {
@@ -46,82 +183,286 @@
                 "Henter din profil..."
             );
 
-            const response = await fetch(
-                "http://localhost:5265/api/users/CurrentUser",
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-
-            if (sessionStorage.getItem("mercBookingToken") !== token) {
-                return;
-            }
-
-            if (response.status === 401) {
-                redirectToLogin();
-                return;
-            }
-
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-
-            const user = await response.json();
-
-            if (sessionStorage.getItem("mercBookingToken") !== token) {
-                return;
-            }
+            const user = await request("/CurrentUser", token);
 
             if (
                 !user ||
+                !Number.isInteger(user.id) ||
+                user.id <= 0 ||
                 typeof user.username !== "string" ||
                 !user.username.trim() ||
                 !Object.hasOwn(roleLabels, user.role)
             ) {
-                throw new Error(
-                    "Backend returnerede uventede brugeroplysninger."
-                );
+                throw new Error("Backend returnerede uventede brugeroplysninger.");
             }
 
-            const roleLabel = roleLabels[user.role];
+            currentUser = {
+                ...user,
+                email: typeof user.email === "string" ? user.email : ""
+            };
 
-            profileName.textContent = user.username;
-            profileUsername.textContent = user.username;
-            profileRole.textContent = roleLabel;
-            profileRoleDetail.textContent = roleLabel;
+            profileToken = token;
 
-            profileEmail.textContent =
-                typeof user.email === "string" && user.email.trim()
-                    ? user.email
-                    : "Ikke angivet";
-
-            profileAvatar.textContent = [...user.username.trim()]
-                .slice(0, 2)
-                .join("")
-                .toLocaleUpperCase("da-DK");
-
-            profileContent.hidden = false;
+            renderProfile();
+            content.hidden = false;
+            editButton.disabled = false;
         } catch (error) {
-            if (sessionStorage.getItem("mercBookingToken") !== token) {
-                return;
-            }
+            if (!sessionMatches(token)) return;
 
-            console.error("Kunne ikke hente profil:", error);
-
-            profileMessage.textContent =
-                "Din profil kunne ikke hentes. Prøv igen.";
-
-            retryProfile.hidden = false;
+            message.textContent = "Din profil kunne ikke hentes. Prøv igen.";
+            retry.hidden = false;
         } finally {
             stopLoading();
             loading = false;
-            retryProfile.disabled = false;
-            profileContent.setAttribute("aria-busy", "false");
+            retry.disabled = false;
+            content.setAttribute("aria-busy", "false");
         }
     }
 
-    retryProfile.addEventListener("click", loadProfile);
+    function validatePasswords() {
+        const password = newPassword.value;
+
+        const requirements = [
+            {
+                id: "profilePasswordLength",
+                valid: [...password].length >= 8,
+                label: "Mindst 8 tegn"
+            },
+            {
+                id: "profilePasswordUppercase",
+                valid: /\p{Lu}/u.test(password),
+                label: "Mindst ét stort bogstav"
+            },
+            {
+                id: "profilePasswordSpecial",
+                valid: /[\p{P}\p{S}]/u.test(password),
+                label: "Mindst ét specialtegn"
+            }
+        ];
+
+        for (const item of requirements) {
+            const element = get(item.id);
+            element.classList.toggle("is-valid", item.valid);
+            element.textContent = item.valid
+                ? `${item.label} — opfyldt`
+                : item.label;
+        }
+
+        let passwordError = "";
+
+        if (password && !requirements.every(item => item.valid)) {
+            passwordError = "Adgangskoden skal opfylde alle tre krav.";
+        } else if (password && password === oldPassword.value) {
+            passwordError =
+                "Den nye adgangskode skal være forskellig fra den nuværende.";
+        }
+
+        newPassword.setCustomValidity(passwordError);
+
+        repeatPassword.setCustomValidity(
+            repeatPassword.value && repeatPassword.value !== password
+                ? "Adgangskoderne skal være ens."
+                : ""
+        );
+    }
+
+    function resetPasswordForm() {
+        passwordForm.reset();
+        passwordUsername.value = currentUser?.username ?? "";
+
+        for (const input of [oldPassword, newPassword, repeatPassword]) {
+            input.type = "password";
+            input.setCustomValidity("");
+        }
+
+        validatePasswords();
+    }
+
+    function setSaving(value) {
+        saving = value;
+        editor.setAttribute("aria-busy", String(value));
+
+        for (const control of editor.querySelectorAll("input, button")) {
+            control.disabled = value;
+        }
+
+        editButton.disabled = value;
+    }
+
+    editButton.addEventListener("click", () => {
+        if (loading || saving || editor.open) return;
+
+        try {
+            requireProfileSession();
+        } catch (error) {
+            message.textContent = error.message;
+            return;
+        }
+
+        editForm.reset();
+        editUsername.setCustomValidity("");
+        editUsername.value = currentUser.username;
+        editEmail.value = currentUser.email;
+
+        editMessage.textContent = "";
+        passwordMessage.textContent = "";
+        resetPasswordForm();
+
+        editor.showModal();
+        editUsername.focus();
+    });
+
+    function closeEditor() {
+        if (!saving) editor.close();
+    }
+
+    get("closeProfileEditor").addEventListener("click", closeEditor);
+    get("cancelProfileEditor").addEventListener("click", closeEditor);
+
+    editor.addEventListener("cancel", event => {
+        if (saving) event.preventDefault();
+    });
+
+    editor.addEventListener("close", () => {
+        editForm.reset();
+        editUsername.setCustomValidity("");
+        resetPasswordForm();
+
+        editMessage.textContent = "";
+        passwordMessage.textContent = "";
+
+        if (!content.hidden) editButton.focus();
+    });
+
+    editForm.addEventListener("input", () => {
+        editUsername.setCustomValidity("");
+        editMessage.textContent = "";
+    });
+
+    passwordForm.addEventListener("input", () => {
+        validatePasswords();
+        passwordMessage.textContent = "";
+    });
+
+    showPassword.addEventListener("change", () => {
+        const type = showPassword.checked ? "text" : "password";
+
+        for (const input of [oldPassword, newPassword, repeatPassword]) {
+            input.type = type;
+        }
+    });
+
+    editForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (saving) return;
+
+        editUsername.value = editUsername.value.trim();
+        editEmail.value = editEmail.value.trim();
+
+        editUsername.setCustomValidity(
+            editUsername.value ? "" : "Indtast dit brugernavn."
+        );
+
+        if (!editForm.reportValidity()) return;
+
+        try {
+            requireProfileSession();
+        } catch (error) {
+            editMessage.textContent = error.message;
+            return;
+        }
+
+        const token = profileToken;
+        const payload = {
+            username: editUsername.value,
+            email: editEmail.value
+        };
+
+        setSaving(true);
+        get("saveProfile").textContent = "Gemmer...";
+        editMessage.textContent = "Gemmer oplysninger...";
+
+        try {
+            await request(
+                `/update/${encodeURIComponent(currentUser.id)}`,
+                token,
+                "PUT",
+                payload
+            );
+
+            currentUser = { ...currentUser, ...payload };
+            renderProfile();
+            updateHeaderName();
+
+            passwordUsername.value = currentUser.username;
+
+            editMessage.textContent = "Dine oplysninger er gemt.";
+            message.textContent = "Dine oplysninger er opdateret.";
+        } catch (error) {
+            if (!sessionMatches(token)) {
+                editor.close();
+                content.hidden = true;
+                message.textContent = "Dit login er ændret. Genindlæs siden.";
+                return;
+            }
+
+            editMessage.textContent =
+                `${errorText(error)} Kontrollér profilen før et nyt forsøg.`;
+        } finally {
+            setSaving(false);
+            get("saveProfile").textContent = "Gem oplysninger";
+        }
+    });
+
+    passwordForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (saving) return;
+
+        validatePasswords();
+        if (!passwordForm.reportValidity()) return;
+
+        try {
+            requireProfileSession();
+        } catch (error) {
+            passwordMessage.textContent = error.message;
+            return;
+        }
+
+        const token = profileToken;
+        const payload = {
+            oldPassword: oldPassword.value,
+            newPassword: newPassword.value
+        };
+
+        setSaving(true);
+        get("saveProfilePassword").textContent = "Gemmer...";
+        passwordMessage.textContent = "Ændrer adgangskode...";
+
+        try {
+            await request(
+                `/changepassword/${encodeURIComponent(currentUser.id)}`,
+                token,
+                "PUT",
+                payload
+            );
+
+            resetPasswordForm();
+            passwordMessage.textContent = "Din adgangskode er ændret.";
+        } catch (error) {
+            if (!sessionMatches(token)) {
+                editor.close();
+                content.hidden = true;
+                message.textContent = "Dit login er ændret. Genindlæs siden.";
+                return;
+            }
+
+            passwordMessage.textContent = errorText(error);
+        } finally {
+            setSaving(false);
+            get("saveProfilePassword").textContent = "Skift adgangskode";
+        }
+    });
+
+    retry.addEventListener("click", loadProfile);
     loadProfile();
 })();

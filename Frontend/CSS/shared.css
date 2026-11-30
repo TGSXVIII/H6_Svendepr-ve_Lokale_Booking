@@ -278,6 +278,63 @@ button:focus-visible {
     border-top: 1px solid rgb(255 255 255 / 35%);
 }
 
+a.header-username {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 44px;
+    padding: 10px 26px;
+    box-sizing: border-box;
+
+    border: 2px solid var(--brand-blue);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--brand-blue);
+
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+
+    transition: background-color 150ms ease;
+}
+
+a.header-username:hover {
+    background: #efeeff;
+    text-decoration: none;
+}
+
+a.header-username:focus-visible {
+    outline: 3px solid var(--brand-blue);
+    outline-offset: 3px;
+}
+
+a.header-username[hidden] {
+    display: none;
+}
+
+[data-theme="dark"] a.header-username {
+    border-color: var(--theme-link);
+    background: transparent;
+    color: var(--theme-text);
+}
+
+[data-theme="dark"] a.header-username:hover {
+    background: var(--theme-field);
+}
+
+[data-theme="dark"] a.header-username:focus-visible {
+    outline-color: var(--theme-link);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    a.header-username {
+        transition: none;
+    }
+}
+
 @media (max-width: 600px) {
     .site-header {
         top: 12px;
