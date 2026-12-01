@@ -1,14 +1,12 @@
 .floor-page {
     min-height: 100vh;
+    min-height: 100svh;
     margin: 0;
     padding: 96px 24px 24px;
     box-sizing: border-box;
 
     background:
-        linear-gradient(
-            rgb(0 0 0 / 20%),
-            rgb(0 0 0 / 20%)
-        ),
+        linear-gradient(rgb(0 0 0 / 20%), rgb(0 0 0 / 20%)),
         url("../../Utilities/Images/Mercantec_Skole.jpg")
         center / cover fixed;
 }
@@ -36,6 +34,7 @@
     min-height: 0;
     overflow-y: auto;
     padding-right: 8px;
+    scrollbar-width: thin;
 }
 
 .floor-logo {
@@ -54,6 +53,7 @@
     line-height: 1.5;
 }
 
+/* Etagevalg */
 .floor-selector {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -112,51 +112,93 @@
     font-size: 0.85rem;
 }
 
-.floor-viewer {
+/* Plantegning */
+.floor-display {
+    position: relative;
     min-width: 0;
     min-height: 0;
     height: 100%;
+}
+
+.floor-viewer {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
     overflow: hidden;
+    box-sizing: border-box;
 
     border: 1px solid #d5d5e3;
     border-radius: 12px;
     background: white;
-    box-sizing: border-box;
 }
 
-.floor-viewer > a {
-    display: block;
-    width: 100%;
-    height: 100%;
-    cursor: zoom-in;
-}
-
-.floor-viewer > a > img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-
-.floor-viewer a:focus-visible {
-    outline: 3px solid #211bb0;
-    outline-offset: -3px;
-}
-
-.floor-display {
-    min-width: 0;
-    min-height: 0;
-    height: 100%;
-}
-
-.floor-error {
-    margin: 0;
-    padding: 24px;
-    line-height: 1.5;
-}
-
-.floor-display {
+.floor-map {
     position: relative;
+    flex-shrink: 0;
+}
+
+.floor-map-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Klikområder på kortet */
+.floor-room-hotspot {
+    position: absolute;
+    padding: 0;
+
+    border: 2px solid #211bb0;
+    border-radius: 4px;
+    background: rgb(33 27 176 / 12%);
+
+    cursor: pointer;
+}
+
+.floor-room-hotspot:hover {
+    background: rgb(33 27 176 / 30%);
+}
+
+.floor-room-hotspot:focus-visible {
+    outline: 3px solid #f5b942;
+    outline-offset: 3px;
+}
+
+/* Udvidelsesknap */
+.floor-map-expand {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 1;
+
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 8px;
+
+    border: 1px solid #c9c9d4;
+    border-radius: 10px;
+    background: white;
+    color: #211bb0;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+
+    cursor: pointer;
+}
+
+.floor-map-expand:hover {
+    background: #efeeff;
+}
+
+.floor-map-expand:focus-visible {
+    outline: 3px solid #211bb0;
+    outline-offset: 3px;
 }
 
 #floorLoading {
@@ -167,20 +209,159 @@
     pointer-events: none;
 }
 
-@media (max-width: 900px) {
-    .floor-display {
-        min-height: 280px;
-    }
+.floor-error {
+    margin: 0;
+    padding: 24px;
+    line-height: 1.5;
 }
 
-@media (max-width: 900px) {
-    .floor-display {
-        height: auto;
-        min-height: 180px;
-    }
+/* Fælles for de to dialoger */
+.expanded-floor-dialog,
+.map-room-dialog {
+    box-sizing: border-box;
+    margin: auto;
+    border: 1px solid #d5d5e3;
+    border-radius: 20px;
+    background: white;
+    color: #171717;
 }
 
-/* Mindre skærme: betjening over plantegningen. */
+.expanded-floor-dialog::backdrop,
+.map-room-dialog::backdrop {
+    background: rgb(0 0 0 / 65%);
+}
+
+.expanded-floor-heading,
+.map-room-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.expanded-floor-heading h2,
+.map-room-heading h2 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.floor-dialog-close {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+
+    font: inherit;
+    font-size: 2rem;
+    cursor: pointer;
+}
+
+.floor-dialog-close:hover {
+    background: rgb(128 128 128 / 15%);
+}
+
+/* Udvidet plantegning */
+.expanded-floor-dialog {
+    width: calc(100vw - 32px);
+    max-width: 1800px;
+    height: calc(100dvh - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: 16px;
+    overflow: hidden;
+}
+
+.expanded-floor-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.expanded-floor-heading {
+    flex-shrink: 0;
+}
+
+.expanded-floor-heading h2 {
+    font-size: 1.2rem;
+}
+
+.expanded-floor-content {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.expanded-floor-content .floor-viewer {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.expanded-floor-dialog .floor-map-expand {
+    display: none;
+}
+
+/* Lokaleoplysninger */
+.map-room-dialog {
+    width: min(520px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 28px;
+    overflow-y: auto;
+
+    scrollbar-width: thin;
+    scrollbar-color: #a3a5b8 transparent;
+}
+
+.map-room-details {
+    display: grid;
+    gap: 16px;
+    margin: 24px 0;
+}
+
+.map-room-details dt {
+    margin-bottom: 4px;
+    color: #626274;
+}
+
+.map-room-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.map-room-dialog p {
+    line-height: 1.6;
+}
+
+.map-room-dialog .button {
+    margin-top: 16px;
+}
+
+#mapRoomMessage:empty {
+    display: none;
+}
+
+body:has(#expandedFloorDialog[open]),
+body:has(#mapRoomDialog[open]) {
+    overflow: hidden;
+}
+
+/* Mørkt tema – plantegningen forbliver lys */
+[data-theme="dark"] .expanded-floor-dialog,
+[data-theme="dark"] .map-room-dialog {
+    border-color: var(--theme-border);
+    background: var(--theme-panel);
+    color: var(--theme-text);
+}
+
+[data-theme="dark"] .map-room-details dt {
+    color: var(--theme-muted);
+}
+
+/* Mindre skærme */
 @media (max-width: 900px) {
     .floor-page {
         padding: 96px 12px 24px;
@@ -201,9 +382,21 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .floor-viewer,
-    .floor-viewer > a,
-    .floor-viewer > a > img {
-        height: auto;
+    .floor-display {
+        height: clamp(280px, 60vw, 600px);
+    }
+}
+
+@media (max-width: 600px) {
+    .expanded-floor-dialog {
+        width: calc(100vw - 16px);
+        height: calc(100dvh - 16px);
+        max-height: calc(100dvh - 16px);
+        padding: 12px;
+        border-radius: 12px;
+    }
+
+    .map-room-dialog {
+        padding: 22px;
     }
 }

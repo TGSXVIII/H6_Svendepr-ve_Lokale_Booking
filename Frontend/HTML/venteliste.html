@@ -34,18 +34,13 @@
             >
         </a>
 
-        <h1>Min venteliste</h1>
-        <p>Se dine tilmeldinger og tilbud om ledige lokaler.</p>
+        <div class="page-heading">
+            <div>
+                <h1>Min venteliste</h1>
+                <p>Se dine tilmeldinger og tilbud om ledige lokaler.</p>
+            </div>
 
-        <div id="waitlistLoading"></div>
-        <p id="waitlistMessage" role="status"></p>
-
-        <button id="retryWaitlist" class="button" type="button" hidden>
-            Prøv igen
-        </button>
-
-        <div id="waitlistContent" hidden>
-            <div class="waitlist-toolbar">
+            <div id="waitlistToolbar" class="waitlist-toolbar" hidden>
                 <a class="button" href="lokaleoversigt.html">
                     Find et lokale
                 </a>
@@ -58,13 +53,22 @@
                     Opdater
                 </button>
             </div>
+        </div>
 
+        <div id="waitlistLoading"></div>
+        <p id="waitlistMessage" role="status"></p>
+
+        <button id="retryWaitlist" class="button" type="button" hidden>
+            Prøv igen
+        </button>
+
+        <div id="waitlistContent" hidden>
             <section aria-labelledby="offersTitle">
                 <h2 id="offersTitle">Tilbud om et lokale</h2>
                 <p id="offersEmpty" hidden>
                     Du har ingen tilbud, der afventer svar.
                 </p>
-                <div id="waitlistOffers" class="waitlist-grid"></div>
+                <div id="waitlistOffers" class="waitlist-grid scrollable-list" tabindex="0" role="region" aria-label="Tilbud om et lokale"></div>
             </section>
 
             <section class="waitlist-section" aria-labelledby="entriesTitle">
@@ -78,7 +82,7 @@
                 </div>
 
                 <p id="entriesEmpty" hidden></p>
-                <div id="waitlistEntries" class="waitlist-grid"></div>
+                <div id="waitlistEntries" class="waitlist-grid scrollable-list" tabindex="0" role="region" aria-label="Mine tilmeldinger"></div>
             </section>
         </div>
     </main>

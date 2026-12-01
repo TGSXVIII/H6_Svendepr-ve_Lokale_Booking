@@ -40,49 +40,65 @@
             >
         </a>
 
-<h1>Bookinger</h1>
-<p>Se dine reservationer og deres status.</p>
+<div class="page-heading">
+    <div>
+        <h1>Bookinger</h1>
+        <p>Se dine reservationer og deres status.</p>
+    </div>
 
-<div id="bookingViews" class="booking-views" role="group" aria-label="Vælg visning" hidden>    
-     <button
-        id="showMyBookings"
-        type="button"
-        aria-pressed="true"
-        aria-controls="myBookingsPanel"
-    >
-        Mine bookinger
-    </button>
+    <div id="bookingViews" class="booking-views" role="group" aria-label="Vælg visning" hidden>
+        <button
+            id="showMyBookings"
+            type="button"
+            aria-pressed="true"
+            aria-controls="myBookingsPanel"
+        >
+            Mine bookinger
+        </button>
 
-    <button
-        id="showApprovals"
-        type="button"
-        aria-pressed="false"
-        aria-controls="approvalsPanel"
-        hidden
-    >
-        Bookinganmodninger
-    </button>
+        <button
+            id="showApprovals"
+            type="button"
+            aria-pressed="false"
+            aria-controls="approvalsPanel"
+            hidden
+        >
+            Bookinganmodninger
+        </button>
+    </div>
 </div>
 
 <p id="bookingAccessMessage" role="status"></p>
 
     <section id="myBookingsPanel" aria-label="Mine bookinger">
         <div class="bookings-toolbar">
-            <div id="bookingStatusFilterContainer" class="bookings-filter" hidden>
-                <label for="bookingStatusFilter">Vis bookinger</label>
-
-                <select id="bookingStatusFilter">
-                    <option value="all">Alle</option>
-                    <option value="pending">Afventer godkendelse</option>
-                    <option value="booked">Godkendte</option>
-                    <option value="rejected">Afviste</option>
-                    <option value="cancelled">Annullerede</option>
-                </select>
-            </div>
-
             <a class="button" href="lokaleoversigt.html">
                 Find og book et lokale
             </a>
+
+            <div class="bookings-filters">
+                <div id="bookingStatusFilterContainer" class="bookings-filter">
+                    <label for="bookingStatusFilter">Vis bookinger</label>
+
+                    <select id="bookingStatusFilter">
+                        <option value="all">Alle</option>
+                        <option value="pending" hidden disabled>Afventer godkendelse</option>
+                        <option value="booked">Godkendte</option>
+                        <option value="rejected" hidden disabled>Afviste</option>
+                        <option value="cancelled">Annullerede</option>
+                    </select>
+                </div>
+
+                <div class="bookings-filter">
+                    <label for="bookingSort">Sortér efter</label>
+                    <select id="bookingSort" disabled>
+                        <option value="created-newest">Senest oprettet først</option>
+                        <option value="created-oldest">Ældst oprettet først</option>
+                        <option value="date-earliest">Bookingdato: tidligst først</option>
+                        <option value="date-latest">Bookingdato: senest først</option>
+                    </select>
+                </div>
+            </div>
         </div>
 
         <div id="bookingsLoading"></div>
@@ -94,8 +110,9 @@
 
         <section
             id="bookingsList"
-            class="bookings-list"
+            class="bookings-list scrollable-list"
             aria-label="Dine bookinger"
+            tabindex="0"
         ></section>
     </section>
 
@@ -111,7 +128,7 @@
         <div id="approvalsLoading"></div>
         <p id="approvalsMessage" role="status"></p>
 
-        <div id="approvalsList" class="bookings-list"></div>
+        <div id="approvalsList" class="bookings-list scrollable-list" tabindex="0" role="region" aria-label="Bookinganmodninger"></div>
     </section>
     </main>
 </body>

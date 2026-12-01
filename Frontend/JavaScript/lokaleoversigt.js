@@ -20,6 +20,10 @@
     const participantsInput = document.getElementById("participants");
     const floorInput = document.getElementById("floor");
     const categoryInput = document.getElementById("roomCategory");
+    const selectedRoomFilter = document.getElementById("selectedRoomFilter");
+    const requestedRoomId =
+        new URLSearchParams(window.location.search).get("roomId");
+    document.getElementById("selectedRoomField").hidden = !requestedRoomId;
     const searchButton = searchForm.querySelector('button[type="submit"]');
     const roomsGrid = document.getElementById("roomsGrid");
     const searchMessage = document.getElementById("searchMessage");
@@ -481,9 +485,17 @@
     }
 
     function matchingRooms() {
-        if (!currentSearch) return rooms;
+        const roomId = currentSearch
+            ? currentSearch.roomId
+            : selectedRoomFilter.value;
 
-        return rooms.filter(room => {
+        const selectedRooms = roomId
+            ? rooms.filter(room => String(room.id) === roomId)
+            : rooms;
+
+        if (!currentSearch) return selectedRooms;
+
+        return selectedRooms.filter(room => {
             const matchesCapacity =
                 room.capacity >= currentSearch.participants;
 
@@ -625,6 +637,35 @@
         renderRooms();
     }
 
+    function populateRoomFilter() {
+        selectedRoomFilter.replaceChildren(
+            new Option("Alle lokaler", "")
+        );
+
+        const sortedRooms = [...rooms].sort((a, b) =>
+            getRoomTitle(a).localeCompare(getRoomTitle(b), "da", {
+                numeric: true,
+                sensitivity: "base"
+            })
+        );
+
+        for (const room of sortedRooms) {
+            selectedRoomFilter.add(
+                new Option(getRoomTitle(room), String(room.id))
+            );
+        }
+
+        const requestedRoomExists = rooms.some(room =>
+            String(room.id) === requestedRoomId
+        );
+
+        selectedRoomFilter.value = requestedRoomExists
+            ? requestedRoomId
+            : "";
+
+        selectedRoomFilter.disabled = rooms.length === 0;
+    }
+
     async function loadRooms() {
         searchButton.disabled = true;
         floorInput.disabled = true;
@@ -670,11 +711,22 @@
 
             roomsLoaded = true;
             populateFilters();
+            populateRoomFilter();
             renderRooms();
 
             searchMessage.textContent = rooms.length
                 ? `${rooms.length} aktive lokaler hentet. Vælg tidsrum og filtre, og klik på Find lokaler.`
                 : "Der er ingen aktive lokaler.";
+
+            if (requestedRoomId) {
+                const requestedRoom = rooms.find(room =>
+                    String(room.id) === requestedRoomId
+                );
+
+                searchMessage.textContent = requestedRoom
+                    ? `${getRoomTitle(requestedRoom)} er valgt. Vælg dato, tidsrum og antal deltagere, og klik på Find lokaler.`
+                    : "Lokalet fra etagekortet er ikke tilgængeligt. Vælg et andet lokale.";
+            }
         } catch (error) {
             console.error("Kunne ikke hente lokaler:", error);
             searchMessage.textContent =
@@ -707,6 +759,7 @@
             endTime: end.getTime(),
             startIso: start.toISOString(),
             endIso: end.toISOString(),
+            roomId: selectedRoomFilter.value,
             participants: Number(participantsInput.value),
             floor: floorInput.value,
             categoryId: categoryInput.value,

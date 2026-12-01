@@ -2,6 +2,7 @@
     const apiUrl = "http://localhost:5265/api";
 
     const content = document.getElementById("waitlistContent");
+    const toolbar = document.getElementById("waitlistToolbar");
     const message = document.getElementById("waitlistMessage");
     const retryButton = document.getElementById("retryWaitlist");
     const refreshButton = document.getElementById("refreshWaitlist");
@@ -45,6 +46,11 @@
 
     const token = sessionStorage.getItem("mercBookingToken");
 
+    function setContentVisible(visible) {
+        content.hidden = !visible;
+        toolbar.hidden = !visible;
+    }
+
     function sessionIsCurrent() {
         return (
             token &&
@@ -53,7 +59,7 @@
     }
 
     function redirectToLogin() {
-        content.hidden = true;
+        setContentVisible(false);
 
         if (sessionIsCurrent()) {
             clearLogin();
@@ -111,7 +117,7 @@
 
     async function request(path, method = "GET") {
         if (!sessionIsCurrent()) {
-            content.hidden = true;
+            setContentVisible(false);
             window.location.replace("login.html");
             throw new Error("Dit login er blevet ændret.");
         }
@@ -124,7 +130,7 @@
         });
 
         if (!sessionIsCurrent()) {
-            content.hidden = true;
+            setContentVisible(false);
             window.location.replace("login.html");
             throw new Error("Dit login er blevet ændret.");
         }
@@ -135,7 +141,7 @@
         }
 
         if (response.status === 403) {
-            content.hidden = true;
+            setContentVisible(false);
             window.location.replace("dashboard.html");
             throw new Error("Du har ikke adgang til ventelisten.");
         }
@@ -315,9 +321,17 @@
     function renderOffers() {
         offersContainer.replaceChildren();
 
+        const ownEntryIds = new Set(
+            entries
+                .filter(entry =>
+                    sameId(entry.user?.id, currentUser.id)
+                )
+                .map(entry => String(entry.id))
+        );
+
         const ownOffers = offers
             .filter(offer =>
-                sameId(offer.waitlistEntry?.user?.id, currentUser.id) &&
+                ownEntryIds.has(String(offer.waitlistEntry?.id)) &&
                 offerStatus(offer) === "pending"
             )
             .sort((a, b) =>
@@ -366,7 +380,7 @@
     async function fetchLists() {
         const [newEntries, newOffers] = await Promise.all([
             request("/WaitlistEntries/getAll"),
-            request("/WaitlistOffers/getAll")
+            request("/WaitlistOffers/GetByUserId")
         ]);
 
         if (!sessionIsCurrent()) {
@@ -409,7 +423,7 @@
             const user = await request("/users/CurrentUser");
 
             if (!["Teacher", "Admin"].includes(user?.role)) {
-                content.hidden = true;
+                setContentVisible(false);
                 window.location.replace("dashboard.html");
                 return;
             }
@@ -422,7 +436,7 @@
 
             await fetchLists();
 
-            content.hidden = false;
+            setContentVisible(true);
         } catch (error) {
             if (!sessionIsCurrent()) return;
 
@@ -461,7 +475,7 @@
             console.error("Ventelistehandlingen fejlede:", error);
 
             // Skjul gamle handlingsknapper, indtil listen er hentet igen.
-            content.hidden = true;
+            setContentVisible(false);
             retryButton.hidden = false;
 
             message.textContent = saved
@@ -519,6 +533,7 @@
     refreshButton.addEventListener("click", loadPage);
     retryButton.addEventListener("click", loadPage);
     historyCheckbox.addEventListener("change", renderEntries);
+    window.addEventListener("focus", loadPage);
 
     loadPage();
 })();
