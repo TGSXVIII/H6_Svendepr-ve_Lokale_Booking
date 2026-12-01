@@ -13,7 +13,7 @@ public class WaitlistOffersController : ControllerBase
         _emailService = emailService;
     }
 
-    [Authorize(Roles = "Teacher,Admin")]
+    [Authorize(Roles = "Admin")]
     [HttpGet("getAll")]
     public async Task<IActionResult> GetAll()
     {
