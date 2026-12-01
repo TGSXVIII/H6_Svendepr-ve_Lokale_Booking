@@ -5,10 +5,10 @@ public class Bookings
     public int Id { get; set; }
 
     public int UserId { get; set; }
-    public Users User { get; set; } = new Users();
+    public Users User { get; set; } = null!;
 
     public int RoomId { get; set; }
-    public Rooms Room { get; set; } = new Rooms();
+    public Rooms Room { get; set; } = null!;
 
     public DateTime BookingStart { get; set; }
     public DateTime BookingEnd { get; set; }

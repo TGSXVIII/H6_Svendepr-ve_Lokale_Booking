@@ -13,7 +13,7 @@ public class Rooms
     public Users? LastEditedBy { get; set; }
 
     public int CategoryId { get; set; }
-    public Categories Category { get; set; } = new Categories();
+    public Categories Category { get; set; } = null!;
     
     public ICollection<RoomEquipment> RoomEquipment { get; set; } = new List<RoomEquipment>();
 }

@@ -13,7 +13,7 @@ public class WaitlistOffersController : ControllerBase
         _emailService = emailService;
     }
 
-    [Authorize(Roles = "Teacher,Admin")]
+    [Authorize(Roles = "Admin")]
     [HttpGet("getAll")]
     public async Task<IActionResult> GetAll()
     {
@@ -28,6 +28,94 @@ public class WaitlistOffersController : ControllerBase
             .Include(o => o.Booking)
                 .ThenInclude(b => b.Room)
                     .ThenInclude(r => r.Category)
+            .Select(o => new WaitlistOfferGetDTO
+            {
+                Id = o.Id,
+                WaitlistEntry = new WaitlistEntryGetDTO
+                {
+                    Id = o.WaitlistEntry.Id,
+                    User = new UserGetDTO
+                    {
+                        Id = o.WaitlistEntry.User.Id,
+                        Username = o.WaitlistEntry.User.Username,
+                        Email = o.WaitlistEntry.User.Email,
+                        Role = o.WaitlistEntry.User.role.ToString()
+                    },
+                    Room = new RoomGetDTO
+                    {
+                        Id = o.WaitlistEntry.Room.Id,
+                        Name = o.WaitlistEntry.Room.Name,
+                        Capacity = o.WaitlistEntry.Room.Capacity,
+                        floor = o.WaitlistEntry.Room.floor,
+                        number = o.WaitlistEntry.Room.number,
+                        isActive = o.WaitlistEntry.Room.isActive,
+                        Category = new CategoryGetDTO
+                        {
+                            Id = o.WaitlistEntry.Room.Category.Id,
+                            Name = o.WaitlistEntry.Room.Category.Name
+                        }
+                    },
+                    RequestedStart = o.WaitlistEntry.RequestedStart,
+                    RequestedEnd = o.WaitlistEntry.RequestedEnd,
+                    Comment = o.WaitlistEntry.Comment,
+                    ParticipantCount = o.WaitlistEntry.ParticipantCount,
+                    Status = o.WaitlistEntry.status,
+                    CreatedAt = o.WaitlistEntry.CreatedAt,
+                    UpdatedAt = o.WaitlistEntry.UpdatedAt
+                },
+                Booking = new BookingGetDTO
+                {
+                    Id = o.Booking.Id,
+                    User = new UserGetDTO
+                    {
+                        Id = o.Booking.User.Id,
+                        Username = o.Booking.User.Username,
+                        Email = o.Booking.User.Email,
+                        Role = o.Booking.User.role.ToString()
+                    },
+                    Room = new RoomGetDTO
+                    {
+                        Id = o.Booking.Room.Id,
+                        Name = o.Booking.Room.Name,
+                        Capacity = o.Booking.Room.Capacity,
+                        floor = o.Booking.Room.floor,
+                        number = o.Booking.Room.number,
+                        isActive = o.Booking.Room.isActive,
+                        Category = new CategoryGetDTO
+                        {
+                            Id = o.Booking.Room.Category.Id,
+                            Name = o.Booking.Room.Category.Name
+                        }
+                    },
+                    BookingStart = o.Booking.BookingStart,
+                    BookingEnd = o.Booking.BookingEnd,
+                    Comment = o.Booking.Comment,
+                    Status = o.Booking.Status,
+                    ParticipantCount = o.Booking.ParticipantCount,
+                    CreatedAt = o.Booking.CreatedAt,
+                    UpdatedAt = o.Booking.UpdatedAt
+                },
+                Status = o.Status,
+                CreatedAt = o.CreatedAt,
+                UpdatedAt = o.UpdatedAt
+            })
+            .ToListAsync();
+
+        return Ok(offers);
+    }
+
+    [Authorize(Roles = "Teacher,Admin")]
+    [HttpGet("GetByUserId")]
+    public async Task<IActionResult> GetByUserId()
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var offers = await _context.WaitlistOffers
+            .Where(o => o.WaitlistEntry.UserId == userId)
             .Select(o => new WaitlistOfferGetDTO
             {
                 Id = o.Id,

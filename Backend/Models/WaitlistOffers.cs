@@ -5,10 +5,10 @@ public class WaitlistOffers
     public int Id { get; set; }
     
     public int WaitlistEntryId { get; set; }
-    public WaitlistEntries WaitlistEntry { get; set; } = new WaitlistEntries();
+    public WaitlistEntries WaitlistEntry { get; set; } = null!;
 
     public int BookingId { get; set; }
-    public Bookings Booking { get; set; } = new Bookings();
+    public Bookings Booking { get; set; } = null!;
 
     public OfferStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
