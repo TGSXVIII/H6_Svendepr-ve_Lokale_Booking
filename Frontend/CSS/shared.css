@@ -189,6 +189,65 @@ button:focus-visible {
     display: none !important;
 }
 
+:is(dialog:not(.navigation-menu), .scrollable-list) {
+    --dialog-scrollbar: #777c91;
+    scrollbar-width: thin;
+    scrollbar-color: var(--dialog-scrollbar) transparent;
+}
+
+[data-theme="dark"] :is(dialog:not(.navigation-menu), .scrollable-list) {
+    --dialog-scrollbar: #a7aec4;
+}
+
+.scrollable-list {
+    max-height: max(20rem, 65dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+.scrollable-list:not(.admin-table-wrapper) {
+    padding: 4px;
+}
+
+@media (min-width: 1050px) {
+    .page-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+    }
+
+    .page-heading :is(.booking-views, .admin-views, .waitlist-toolbar) {
+        justify-content: flex-end;
+        flex-shrink: 0;
+        margin: 0;
+    }
+}
+
+@supports selector(::-webkit-scrollbar) {
+    :is(dialog:not(.navigation-menu), .scrollable-list) {
+        scrollbar-width: auto;
+        scrollbar-color: auto;
+    }
+
+    :is(dialog:not(.navigation-menu), .scrollable-list)::-webkit-scrollbar {
+        width: 12px;
+        height: 12px;
+    }
+
+    :is(dialog:not(.navigation-menu), .scrollable-list)::-webkit-scrollbar-track {
+        background: transparent;
+        margin: 14px 0;
+    }
+
+    :is(dialog:not(.navigation-menu), .scrollable-list)::-webkit-scrollbar-thumb {
+        border: 3px solid transparent;
+        border-radius: 999px;
+        background: var(--dialog-scrollbar);
+        background-clip: padding-box;
+    }
+}
+
 .site-header {
     position: absolute;
     top: 24px;

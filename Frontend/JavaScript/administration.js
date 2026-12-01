@@ -639,7 +639,11 @@
         categoryInput.replaceChildren(new Option("Vælg lokaletype", ""));
 
         for (const category of categories) {
-            categoryInput.add(new Option(category.name, String(category.id)));
+            const name = String(category.name ?? "").trim();
+
+            if (!name) continue;
+
+            categoryInput.add(new Option(name, String(category.id)));
         }
 
         editorTitle.textContent = room ? "Rediger lokale" : "Opret lokale";
@@ -1145,8 +1149,17 @@
 
         for (const user of visibleUsers) {
             const row = document.createElement("tr");
+            const isSelf = Number(user.id) === currentAdminId;
 
-            addCell(row, user.username);
+            const usernameCell = addCell(row, user.username);
+
+            if (isSelf) {
+                const note = document.createElement("small");
+                note.className = "admin-own-label";
+                note.textContent = " (din konto)";
+                usernameCell.append(note);
+            }
+
             addCell(row, user.email);
 
             const roleCell = addCell(row, "");
@@ -1175,7 +1188,6 @@
             save.textContent = "Gem rolle";
             save.setAttribute("aria-label", `Gem rolle for ${user.username}`);
 
-            const isSelf = Number(user.id) === currentAdminId;
             row.classList.toggle("admin-own-account", isSelf);
 
             select.disabled = usersBusy || isSelf || !knownRole;
@@ -1375,12 +1387,6 @@ function positionPasswordMenu() {
                 actions.append(removeButton);
             }            
             actionCell.append(actions);
-
-            if (isSelf) {
-                const note = document.createElement("small");
-                note.textContent = "Din egen konto";
-                actionCell.append(note);
-            }
 
             usersTableBody.append(row);
         }
@@ -1772,14 +1778,18 @@ function positionPasswordMenu() {
     reloadUsers.addEventListener("click", loadUsers);
 
     function changeAdminView(view) {
-    closeAdminPasswordMenus();
-    const showRooms = view === "rooms";
+        closeAdminPasswordMenus();
+        const showRooms = view === "rooms";
 
-    get("roomsView").hidden = !showRooms;
-    get("usersView").hidden = showRooms;
+        get("roomsView").hidden = !showRooms;
+        get("usersView").hidden = showRooms;
+        get("adminPageTitle").textContent = showRooms ? "Lokaler" : "Brugere";
+        get("adminPageDescription").textContent = showRooms
+            ? "Administrér skolens lokaler."
+            : "Se skolens brugere og ændr deres roller.";
 
-    get("showRooms").setAttribute("aria-pressed", String(showRooms));
-    get("showUsers").setAttribute("aria-pressed", String(!showRooms));
+        get("showRooms").setAttribute("aria-pressed", String(showRooms));
+        get("showUsers").setAttribute("aria-pressed", String(!showRooms));
     }
 
     get("showRooms").addEventListener("click", () => {

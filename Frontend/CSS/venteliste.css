@@ -72,7 +72,9 @@
 }
 
 .waitlist-section {
-    margin-top: 36px;
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--waitlist-border);
 }
 
 .waitlist-section-heading h2 {

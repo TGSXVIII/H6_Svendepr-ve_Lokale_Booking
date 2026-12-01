@@ -7,9 +7,17 @@
     margin: 28px 0;
 }
 
+.bookings-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    min-width: 0;
+}
+
 .bookings-filter {
     display: grid;
     gap: 8px;
+    min-width: 0;
 }
 
 .bookings-filter label {

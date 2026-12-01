@@ -80,6 +80,13 @@
                 </select>
             </div>
 
+            <div class="form-field" id="selectedRoomField" hidden>
+                <label for="selectedRoomFilter">Lokale</label>
+                <select id="selectedRoomFilter" disabled>
+                    <option value="">Henter lokaler...</option>
+                </select>
+            </div>
+
             <fieldset class="equipment-filter">
                 <legend>Udstyr</legend>
                 <label><input type="checkbox" name="equipment" value="Projektor">Projektor</label>
@@ -93,7 +100,7 @@
         </form>
         <div id="roomsLoading"></div>
         <p id="searchMessage" role="status"></p>
-        <div class="rooms-grid" id="roomsGrid"></div>
+        <div class="rooms-grid scrollable-list" id="roomsGrid" tabindex="0" role="region" aria-label="Lokaler"></div>
     </main>
     <dialog id="bookingDialog" class="confirmation-dialog booking-dialog" aria-labelledby="bookingTitle">
         <button id="closeBooking" class="menu-close booking-close" type="button" aria-label="Luk booking">&times;</button>
