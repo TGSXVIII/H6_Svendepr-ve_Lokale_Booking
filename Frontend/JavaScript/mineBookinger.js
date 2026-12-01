@@ -6,6 +6,7 @@
     const list = document.getElementById("bookingsList");
     const message = document.getElementById("bookingsMessage");
     const statusFilter = document.getElementById("bookingStatusFilter");
+    const sortFilter = document.getElementById("bookingSort");
     const retryButton = document.getElementById("retryBookings");
 
     let bookings = [];
@@ -43,6 +44,21 @@
                 getStatus(booking.status).key === statusFilter.value;
         });
 
+        const sortByCreated = sortFilter.value.startsWith("created-");
+        const descending = ["created-newest", "date-latest"].includes(sortFilter.value);
+
+        visibleBookings.sort((a, b) => {
+            const first = sortByCreated ? a.createdAt : a.requestedStart;
+            const second = sortByCreated ? b.createdAt : b.requestedStart;
+            const firstTime = first ? new Date(first).getTime() : NaN;
+            const secondTime = second ? new Date(second).getTime() : NaN;
+
+            if (!Number.isFinite(firstTime)) return Number.isFinite(secondTime) ? 1 : 0;
+            if (!Number.isFinite(secondTime)) return -1;
+
+            return descending ? secondTime - firstTime : firstTime - secondTime;
+        });
+
         if (bookings.length === 0) {
             message.textContent =
                 "Du har ingen bookinger endnu. Find et lokale for at komme i gang.";
@@ -78,6 +94,13 @@
 
             addDetail(details, "Fra", formatDateTime(booking.requestedStart));
             addDetail(details, "Til", formatDateTime(booking.requestedEnd));
+            addDetail(
+                details,
+                "Oprettet",
+                booking.createdAt
+                    ? formatDateTime(booking.createdAt)
+                    : "Tidspunkt ikke tilgængeligt"
+            );
             addDetail(details, "Antal deltagere", String(booking.participantCount));
             addDetail(
                 details,
@@ -132,6 +155,7 @@
 
         retryButton.hidden = true;
         statusFilter.disabled = true;
+        sortFilter.disabled = true;
         list.replaceChildren();
         list.setAttribute("aria-busy", "true");
         message.textContent = "";
@@ -205,6 +229,7 @@
                 roomCategory: booking.room?.category?.name || "Ukendt lokaletype",
                 requestedStart: booking.bookingStart,
                 requestedEnd: booking.bookingEnd,
+                createdAt: booking.createdAt,
                 comment: booking.comment,
                 status: booking.status,
                 participantCount: booking.participantCount
@@ -218,6 +243,7 @@
                 roomCategory: request.room?.category?.name || "Ukendt lokaletype",
                 requestedStart: request.bookedFrom,
                 requestedEnd: request.bookedTo,
+                createdAt: request.createdAt,
                 comment: request.comment,
                 status:
                     requestStatuses[String(request.status)] ??
@@ -225,13 +251,10 @@
                 participantCount: request.participantCount
             }));
 
-            bookings = [...ownBookings, ...ownRequests].sort(
-                (a, b) =>
-                    new Date(b.requestedStart).getTime() -
-                    new Date(a.requestedStart).getTime()
-            );
+            bookings = [...ownBookings, ...ownRequests];
 
             statusFilter.disabled = false;
+            sortFilter.disabled = false;
             renderBookings();
         } catch (error) {
             if (sessionStorage.getItem("mercBookingToken") !== token) {
@@ -429,6 +452,7 @@
     }
 
     statusFilter.addEventListener("change", renderBookings);
+    sortFilter.addEventListener("change", renderBookings);
     retryButton.addEventListener("click", loadBookings);
 
     // Når en anmodning er behandlet i den anden fane, opdateres egne bookinger.

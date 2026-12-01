@@ -8,7 +8,6 @@
     const myBookingsPanel = document.getElementById("myBookingsPanel");
     const approvalsPanel = document.getElementById("approvalsPanel");
     const accessMessage = document.getElementById("bookingAccessMessage");
-    const filterContainer = document.getElementById("bookingStatusFilterContainer");
     const statusFilter = document.getElementById("bookingStatusFilter");
 
     let canReview = false;
@@ -73,13 +72,14 @@
 
             MercApprovals.setAccess(canReview);
 
-            // Elever ser ingen faner, men har statusfilter.
+            // Elever ser ingen faner.
             bookingViews.hidden = !canReview;
             showApprovals.hidden = !canReview;
-            filterContainer.hidden = user.role !== "Student";
 
-            if (user.role !== "Student") {
-                statusFilter.value = "all";
+            for (const value of ["pending", "rejected"]) {
+                const option = statusFilter.querySelector(`option[value="${value}"]`);
+                option.hidden = user.role !== "Student";
+                option.disabled = user.role !== "Student";
             }
         } catch (error) {
             if (sessionStorage.getItem("mercBookingToken") !== token) {

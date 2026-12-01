@@ -36,33 +36,36 @@
             >
         </a>
 
-        <p class="admin-eyebrow">Administration</p>
-        <h1>Administration</h1>
-        <p>Administrér skolens lokaler og brugere.</p>
+        <div class="page-heading">
+            <div>
+                <h1 id="adminPageTitle">Lokaler</h1>
+                <p id="adminPageDescription">Administrér skolens lokaler.</p>
+            </div>
 
-        <!-- Knapper til at skifte mellem lokaler og brugere -->
-        <div
-            class="admin-views"
-            role="group"
-            aria-label="Vælg administration"
-        >
-            <button
-                id="showRooms"
-                type="button"
-                aria-pressed="true"
-                aria-controls="roomsView"
+            <!-- Knapper til at skifte mellem lokaler og brugere -->
+            <div
+                class="admin-views"
+                role="group"
+                aria-label="Vælg administration"
             >
-                Lokaler
-            </button>
+                <button
+                    id="showRooms"
+                    type="button"
+                    aria-pressed="true"
+                    aria-controls="roomsView"
+                >
+                    Lokaler
+                </button>
 
-            <button
-                id="showUsers"
-                type="button"
-                aria-pressed="false"
-                aria-controls="usersView"
-            >
-                Brugere
-            </button>
+                <button
+                    id="showUsers"
+                    type="button"
+                    aria-pressed="false"
+                    aria-controls="usersView"
+                >
+                    Brugere
+                </button>
+            </div>
         </div>
 
         <!-- Fælles loader for begge visninger -->
@@ -119,7 +122,7 @@
                 <p id="roomCount" role="status"></p>
 
                 <div
-                    class="admin-table-wrapper"
+                    class="admin-table-wrapper scrollable-list"
                     tabindex="0"
                     role="region"
                     aria-label="Lokaletabel"
@@ -150,12 +153,9 @@
         <div id="usersView" hidden>
             <section
                 id="usersContent"
-                aria-labelledby="usersTitle"
+                aria-labelledby="adminPageTitle"
                 hidden
             >
-                <h2 id="usersTitle">Brugere</h2>
-                <p>Se skolens brugere og ændr deres roller.</p>
-
                 <div class="admin-toolbar">
                     <div class="form-field admin-search">
                         <label for="userSearch">Søg efter bruger</label>
@@ -178,7 +178,7 @@
                 <p id="usersMessage" role="status"></p>
 
                 <div
-                    class="admin-table-wrapper"
+                    class="admin-table-wrapper scrollable-list"
                     tabindex="0"
                     role="region"
                     aria-label="Brugertabel"

@@ -87,15 +87,6 @@ body.admin-page:has(dialog[open]) {
     filter: brightness(0) invert(1);
 }
 
-.admin-eyebrow {
-    margin: 0 0 8px;
-    color: var(--admin-link);
-    font-size: 0.85rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
 .admin-panel h1 {
     margin: 0;
 }
@@ -184,6 +175,9 @@ body.admin-page:has(dialog[open]) {
 }
 
 .admin-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     background: var(--admin-surface);
     font-size: 0.9rem;
     white-space: nowrap;
@@ -304,9 +298,7 @@ body.admin-page:has(dialog[open]) {
     min-width: 0;
 }
 
-#usersContent td small {
-    display: block;
-    margin-top: 8px;
+#usersContent .admin-own-label {
     color: var(--admin-muted);
 }
 
