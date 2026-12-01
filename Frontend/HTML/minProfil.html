@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="../CSS/notifications.css">
 
     <script src="../JavaScript/notifications.js" defer></script>
+    <script src="../JavaScript/bookingNotifications.js" defer></script>
     <script src="../JavaScript/session.js" defer></script>
     <script src="../JavaScript/script.js" defer></script>
     <script src="../JavaScript/minProfil.js" defer></script>
@@ -56,8 +57,13 @@
             </div>
 
             <section class="profile-details" aria-labelledby="detailsTitle">
-                <h2 id="detailsTitle">Mine oplysninger</h2>
+                <div class="profile-details-heading">
+                    <h2 id="detailsTitle">Mine oplysninger</h2>
 
+                    <button id="editProfile" class="profile-edit-button" type="button">
+                        Rediger
+                    </button>
+                </div>
                 <dl class="profile-fields">
                     <div>
                         <dt>Brugernavn</dt>
@@ -96,5 +102,138 @@
             Prøv igen
         </button>
     </main>
+
+    <dialog
+        id="profileEditor"
+        class="profile-dialog"
+        aria-labelledby="profileEditorTitle"
+    >
+        <div class="profile-dialog-heading">
+            <h2 id="profileEditorTitle">Rediger profil</h2>
+
+            <button
+                id="closeProfileEditor"
+                class="profile-close"
+                type="button"
+                aria-label="Luk profilredigering"
+            >&times;</button>
+        </div>
+
+        <form id="profileEditForm">
+            <h3>Brugeroplysninger</h3>
+            <p>Dit brugernavn bruges også, når du logger ind.</p>
+
+            <div class="profile-edit-grid">
+                <div class="form-field">
+                    <label for="editProfileUsername">Brugernavn</label>
+                    <input
+                        id="editProfileUsername"
+                        name="username"
+                        type="text"
+                        autocomplete="username"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        required
+                    >
+                </div>
+
+                <div class="form-field">
+                    <label for="editProfileEmail">E-mail</label>
+                    <input
+                        id="editProfileEmail"
+                        name="email"
+                        type="email"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+            </div>
+
+            <p id="profileEditMessage" role="status"></p>
+
+            <div class="profile-dialog-actions">
+                <button id="saveProfile" class="button" type="submit">
+                    Gem oplysninger
+                </button>
+            </div>
+        </form>
+
+        <form id="profilePasswordForm" class="profile-password-section">
+            <h3>Skift adgangskode</h3>
+
+            <input
+                id="profilePasswordUsername"
+                name="username"
+                type="text"
+                autocomplete="username"
+                aria-label="Dit brugernavn"
+                readonly
+                hidden
+            >
+
+            <div class="form-field">
+                <label for="profileOldPassword">Nuværende adgangskode</label>
+                <input
+                    id="profileOldPassword"
+                    name="oldPassword"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                >
+            </div>
+
+            <div class="form-field">
+                <label for="profileNewPassword">Ny adgangskode</label>
+                <input
+                    id="profileNewPassword"
+                    name="newPassword"
+                    type="password"
+                    autocomplete="new-password"
+                    aria-describedby="profilePasswordRequirements"
+                    required
+                >
+            </div>
+
+            <ul id="profilePasswordRequirements" class="profile-password-requirements">
+                <li id="profilePasswordLength">Mindst 8 tegn</li>
+                <li id="profilePasswordUppercase">Mindst ét stort bogstav</li>
+                <li id="profilePasswordSpecial">Mindst ét specialtegn</li>
+            </ul>
+
+            <div class="form-field">
+                <label for="profileRepeatPassword">Gentag ny adgangskode</label>
+                <input
+                    id="profileRepeatPassword"
+                    name="repeatPassword"
+                    type="password"
+                    autocomplete="new-password"
+                    required
+                >
+            </div>
+
+            <label class="profile-show-password">
+                <input id="profileShowPassword" type="checkbox">
+                Vis adgangskoder
+            </label>
+
+            <p id="profilePasswordMessage" role="status"></p>
+
+            <div class="profile-dialog-actions">
+                <button id="saveProfilePassword" class="button" type="submit">
+                    Skift adgangskode
+                </button>
+            </div>
+        </form>
+
+        <div class="profile-dialog-footer">
+            <button
+                id="cancelProfileEditor"
+                class="button button-secondary"
+                type="button"
+            >
+                Luk
+            </button>
+        </div>
+    </dialog>
 </body>
 </html>

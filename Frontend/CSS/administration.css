@@ -1,19 +1,79 @@
+/* Side og farver */
 .admin-page {
+    --admin-panel: #fff;
+    --admin-text: #171717;
+    --admin-muted: #626274;
+    --admin-field: #f8f8fc;
+    --admin-surface: #f3f3fa;
+    --admin-border: #dedee8;
+    --admin-control-border: #c9c9d4;
+    --admin-hover: #efeeff;
+    --admin-hover-border: #a8a2ed;
+    --admin-link: var(--brand-blue);
+    --admin-divider: #b5b5ca;
+    --admin-scrollbar: #a3a5b8;
+    --admin-success-bg: #dff4e7;
+    --admin-success-text: #145c32;
+    --admin-inactive-bg: #eeeef4;
+    --admin-inactive-text: #555566;
+    --admin-danger: #b42318;
+    --admin-danger-hover: #fff0ee;
+    --admin-note-bg: #efeeff;
+    --admin-note-text: #393475;
+
     min-height: 100svh;
     padding: 110px 24px 40px;
+
     background:
         linear-gradient(rgb(33 27 176 / 20%), rgb(12 43 100 / 15%)),
         url("../../Utilities/Images/Mercantec_Skole.jpg")
         center / cover fixed;
 }
 
+[data-theme="dark"] .admin-page {
+    --admin-panel: var(--theme-panel, #20232e);
+    --admin-text: var(--theme-text, #f3f4fa);
+    --admin-muted: var(--theme-muted, #bec3d4);
+    --admin-field: var(--theme-field, #2a2e3c);
+    --admin-surface: var(--theme-field, #2a2e3c);
+    --admin-border: var(--theme-border, #50566c);
+    --admin-control-border: var(--theme-border, #50566c);
+    --admin-hover: #323747;
+    --admin-hover-border: #737b94;
+    --admin-link: var(--theme-link, #c5c2ff);
+    --admin-divider: #737b94;
+    --admin-scrollbar: #626b83;
+    --admin-success-bg: #203e30;
+    --admin-success-text: #9ce5b6;
+    --admin-inactive-bg: #363947;
+    --admin-inactive-text: #eee;
+    --admin-danger: #ffb4ac;
+    --admin-danger-hover: #422b30;
+    --admin-note-bg: #353153;
+    --admin-note-text: #eeeaff;
+
+    background-image:
+        linear-gradient(rgb(20 22 30 / 75%), rgb(20 22 30 / 75%)),
+        url("../../Utilities/Images/Mercantec_Skole.jpg");
+}
+
+.admin-page [hidden] {
+    display: none !important;
+}
+
+/* Kun baggrunden låses. Dialogen kan stadig scrolles. */
+body.admin-page:has(dialog[open]) {
+    overflow: hidden;
+}
+
+/* Panel */
 .admin-panel {
     max-width: 1280px;
     margin: 0 auto;
     padding: 36px;
     border-radius: 24px;
-    background: #fff;
-    color: #171717;
+    background: var(--admin-panel);
+    color: var(--admin-text);
 }
 
 .admin-logo {
@@ -23,9 +83,13 @@
     margin-bottom: 28px;
 }
 
+[data-theme="dark"] .admin-logo {
+    filter: brightness(0) invert(1);
+}
+
 .admin-eyebrow {
     margin: 0 0 8px;
-    color: var(--brand-blue);
+    color: var(--admin-link);
     font-size: 0.85rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -36,6 +100,41 @@
     margin: 0;
 }
 
+.admin-dialog p,
+#adminMessage {
+    line-height: 1.5;
+}
+
+/* Visningsknapper */
+.admin-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 28px 0;
+}
+
+.admin-views button {
+    min-height: 44px;
+    padding: 12px 22px;
+    border: 2px solid var(--admin-link);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--admin-link);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.admin-views button:not(:disabled):hover {
+    background: var(--admin-hover);
+}
+
+.admin-views button[aria-pressed="true"] {
+    background: var(--brand-blue);
+    color: #fff;
+}
+
+/* Værktøjslinje */
 .admin-toolbar {
     display: flex;
     align-items: flex-end;
@@ -62,10 +161,13 @@
     cursor: not-allowed;
 }
 
+/* Tabeller */
 .admin-table-wrapper {
     overflow-x: auto;
-    border: 1px solid #dedee8;
+    border: 1px solid var(--admin-border);
     border-radius: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--admin-scrollbar) transparent;
 }
 
 .admin-table {
@@ -77,23 +179,25 @@
 .admin-table th,
 .admin-table td {
     padding: 16px;
-    border-bottom: 1px solid #dedee8;
+    border-bottom: 1px solid var(--admin-border);
     vertical-align: middle;
 }
 
 .admin-table th {
-    background: #f3f3fa;
+    background: var(--admin-surface);
     font-size: 0.9rem;
     white-space: nowrap;
+}
+
+.admin-table td {
+    overflow-wrap: anywhere;
 }
 
 .admin-table tbody tr:last-child td {
     border-bottom: none;
 }
 
-.admin-table tbody tr:hover {
-    background: #f8f8fd;
-}
+/* Ingen hover-effekt på selve rækkerne. */
 
 .admin-room-name {
     display: block;
@@ -103,10 +207,11 @@
 .admin-room-number {
     display: block;
     margin-top: 4px;
-    color: #626274;
+    color: var(--admin-muted);
     font-size: 0.85rem;
 }
 
+/* Statusmærker */
 .admin-status {
     display: inline-block;
     padding: 6px 12px;
@@ -117,24 +222,26 @@
 }
 
 .admin-status-active {
-    background: #dff4e7;
-    color: #145c32;
+    background: var(--admin-success-bg);
+    color: var(--admin-success-text);
 }
 
 .admin-status-inactive {
-    background: #eeeeF4;
-    color: #555566;
+    background: var(--admin-inactive-bg);
+    color: var(--admin-inactive-text);
 }
 
+/* Knapper i tabeller */
 .admin-row-actions {
     display: flex;
     gap: 8px;
 }
 
-.admin-row-actions button {
+.admin-row-actions button,
+.admin-role-editor button {
     min-height: 44px;
-    padding: 8px 14px;
-    border: 1px solid #c9c9d4;
+    padding: 10px 12px;
+    border: 1px solid var(--admin-control-border);
     border-radius: 10px;
     background: transparent;
     color: inherit;
@@ -142,19 +249,218 @@
     cursor: pointer;
 }
 
-.admin-row-actions button:hover {
-    background: #eeeeff;
+.admin-row-actions button:not(:disabled):hover,
+.admin-role-editor button:not(:disabled):hover {
+    background: var(--admin-hover);
+    border-color: var(--admin-hover-border);
 }
 
-.admin-dialog {
-    width: min(600px, calc(100% - 32px));
-    max-height: calc(100dvh - 32px);
+.admin-row-actions button.admin-remove-user {
+    border-color: var(--admin-danger);
+    color: var(--admin-danger);
+}
+
+.admin-row-actions button.admin-remove-user:not(:disabled):hover {
+    background: var(--admin-danger-hover);
+    border-color: var(--admin-danger);
+}
+
+/* Lokaletabel */
+#adminContent .admin-table {
+    table-layout: fixed;
+    min-width: 850px;
+}
+
+#adminContent .admin-table th:nth-child(1) { width: 17%; }
+#adminContent .admin-table th:nth-child(2) { width: 12%; }
+#adminContent .admin-table th:nth-child(3) { width: 14%; }
+#adminContent .admin-table th:nth-child(4) { width: 22%; }
+#adminContent .admin-table th:nth-child(5) { width: 12%; }
+#adminContent .admin-table th:nth-child(6) { width: 23%; }
+
+#adminContent .admin-row-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+}
+
+#adminContent .admin-row-actions button {
+    width: 100%;
+    min-width: 0;
+}
+
+/* Brugertabel */
+#usersContent .admin-table {
+    table-layout: fixed;
+    min-width: 1200px;
+}
+
+#usersContent .admin-table th:nth-child(1) { width: 13%; }
+#usersContent .admin-table th:nth-child(2) { width: 20%; }
+#usersContent .admin-table th:nth-child(3) { width: 25%; }
+#usersContent .admin-table th:nth-child(4) { width: 42%; }
+
+#usersContent .form-field {
+    min-width: 0;
+}
+
+#usersContent td small {
+    display: block;
+    margin-top: 8px;
+    color: var(--admin-muted);
+}
+
+#usersContent .admin-table tbody
+tr.admin-own-account:not(:last-child) > td {
+    border-bottom: 3px solid var(--admin-divider);
+}
+
+/* Rollefelt og Gem rolle */
+#usersContent .admin-role-editor {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+}
+
+#usersContent .admin-role-editor select {
+    flex: 0 1 auto;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: calc(100% - 110px);
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--admin-control-border);
+    border-radius: 10px;
+    background: var(--admin-field);
+    color: var(--admin-text);
+    font: inherit;
+}
+
+#usersContent .admin-role-editor select:not(:disabled) {
+    cursor: pointer;
+}
+
+#usersContent .admin-role-editor select:not(:disabled):hover {
+    background: var(--admin-hover);
+    border-color: var(--admin-hover-border);
+}
+
+#usersContent .admin-role-editor select:disabled {
+    background: var(--admin-surface);
+    color: var(--admin-muted);
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+#usersContent .admin-role-editor button {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    white-space: nowrap;
+}
+
+/* Brugerhandlinger */
+#usersContent .admin-row-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    align-items: start;
+    width: 100%;
+}
+
+#usersContent .admin-row-actions:has(.admin-remove-user) {
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(0, 1.5fr)
+        minmax(0, 0.9fr);
+}
+
+#usersContent :is(
+    .admin-edit-user,
+    .admin-password-toggle,
+    .admin-remove-user
+) {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.admin-password-dropdown {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Menuen placeres af JavaScript og ændrer ikke rækkens højde. */
+.admin-password-menu {
+    position: fixed;
+    z-index: 1100;
+    inset: auto;
+    display: grid;
+    gap: 4px;
+
+    box-sizing: border-box;
+    width: 230px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
     overflow-y: auto;
+    padding: 6px;
+
+    border: 1px solid var(--admin-border);
+    border-radius: 12px;
+    background: var(--admin-panel);
+    color: var(--admin-text);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 20%);
+
+    scrollbar-width: thin;
+    scrollbar-color: var(--admin-scrollbar) transparent;
+}
+
+#usersContent .admin-password-menu button {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    white-space: normal;
+}
+
+#usersContent .admin-password-menu button:not(:disabled):hover {
+    background: var(--admin-hover);
+}
+
+/* Dialoger */
+.admin-dialog {
+    box-sizing: border-box;
+    width: min(600px, calc(100% - 32px));
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    margin: auto;
     padding: 28px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--admin-scrollbar) transparent;
+
     border: none;
     border-radius: 20px;
-    background: #fff;
-    color: #171717;
+    background: var(--admin-panel);
+    color: var(--admin-text);
 }
 
 .admin-dialog::backdrop {
@@ -165,11 +471,11 @@
 .admin-dialog-actions {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 16px;
 }
 
 .admin-dialog-heading {
+    justify-content: space-between;
     margin-bottom: 24px;
 }
 
@@ -177,20 +483,49 @@
     margin: 0;
 }
 
+.admin-dialog-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: 24px;
+}
+
 .admin-close {
+    flex-shrink: 0;
     min-width: 44px;
     min-height: 44px;
     border: none;
+    border-radius: 10px;
     background: transparent;
     color: inherit;
     font-size: 2rem;
     cursor: pointer;
 }
 
+.admin-close:not(:disabled):hover {
+    background: var(--admin-hover);
+}
+
 .admin-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
+}
+
+.admin-dialog .form-field {
+    min-width: 0;
+}
+
+.admin-dialog .form-field :is(input, select) {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+/* Formularfarver i mørkt tema */
+[data-theme="dark"] :is(.admin-panel, .admin-dialog)
+.form-field :is(input, select) {
+    background: var(--admin-field);
+    color: var(--admin-text);
+    border-color: var(--admin-control-border);
 }
 
 .admin-checkbox {
@@ -201,35 +536,100 @@
 }
 
 .admin-checkbox input {
+    flex-shrink: 0;
     width: 20px;
     height: 20px;
     accent-color: var(--brand-blue);
 }
 
-.admin-dialog-actions {
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    margin-top: 24px;
-}
-
 .admin-dialog .admin-danger {
     background: #b42318;
-    color: white;
+    color: #fff;
 }
 
-.admin-dialog .admin-danger:hover {
+.admin-dialog .admin-danger:not(:disabled):hover {
     background: #8c1c13;
 }
 
-.admin-dialog p,
-#adminMessage {
-    line-height: 1.5;
+/* Adgangskodedialog */
+.admin-password-user {
+    display: grid;
+    gap: 14px;
+    margin: 20px 0;
+    padding: 18px;
+    border: 1px solid var(--admin-border);
+    border-radius: 14px;
+    background: var(--admin-surface);
 }
 
+.admin-password-user dt {
+    margin-bottom: 4px;
+    color: var(--admin-muted);
+    font-size: 0.85rem;
+}
+
+.admin-password-user dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.admin-password-fields {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.admin-password-fields .form-field {
+    margin-top: 18px;
+}
+
+.admin-password-requirements {
+    margin: 12px 0 20px;
+    padding-left: 22px;
+    color: var(--admin-muted);
+    line-height: 1.8;
+}
+
+.admin-password-requirements .is-valid {
+    color: var(--admin-success-text);
+    font-weight: 600;
+}
+
+#adminPasswordMatch {
+    font-size: 0.9rem;
+}
+
+#adminPasswordMatch[data-matches="true"] {
+    color: var(--admin-success-text);
+}
+
+#adminPasswordMatch[data-matches="false"] {
+    color: var(--admin-danger);
+}
+
+.admin-password-note {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--admin-note-bg);
+    color: var(--admin-note-text);
+    font-size: 0.9rem;
+}
+
+/* Beskeder og tilgængelighed */
 #editorMessage:empty,
 #deleteMessage:empty,
-#adminMessage:empty {
+#adminMessage:empty,
+#userEditorMessage:empty,
+#adminPasswordMatch:empty,
+#adminPasswordAvailability:empty {
     display: none;
+}
+
+.admin-page :is(button, input, select, a):focus-visible {
+    outline: 3px solid var(--admin-link);
+    outline-offset: 3px;
 }
 
 .admin-sr-only {
@@ -242,125 +642,109 @@
     white-space: nowrap;
 }
 
-[data-theme="dark"] .admin-page {
-    background-image:
-        linear-gradient(rgb(20 22 30 / 75%), rgb(20 22 30 / 75%)),
-        url("../../Utilities/Images/Mercantec_Skole.jpg");
+.admin-equipment {
+    min-width: 0;
+    margin: 24px 0 0;
+    padding: 20px;
+    border: 1px solid #d5d5e3;
+    border-radius: 14px;
 }
 
-[data-theme="dark"] :is(.admin-panel, .admin-dialog) {
-    background: var(--theme-panel);
-    color: var(--theme-text);
+.admin-equipment legend {
+    padding: 0 8px;
+    font-weight: 700;
 }
 
-[data-theme="dark"] .admin-logo {
-    filter: brightness(0) invert(1);
+.admin-equipment-help {
+    margin: 0 0 16px;
+    color: #626274;
 }
 
-[data-theme="dark"] .admin-eyebrow {
-    color: var(--theme-link);
+.admin-equipment-list {
+    display: grid;
+    gap: 12px;
 }
 
-[data-theme="dark"] :is(
-    .admin-table th,
-    .admin-table tbody tr:hover,
-    .admin-row-actions button:hover
-) {
-    background: var(--theme-field);
+.admin-equipment-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 100px;
+    align-items: center;
+    gap: 16px;
 }
 
-[data-theme="dark"] :is(
-    .admin-table-wrapper,
-    .admin-table th,
-    .admin-table td,
-    .admin-row-actions button
-) {
+.admin-equipment-row label {
+    overflow-wrap: anywhere;
+}
+
+.admin-equipment-row input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #c9c9d4;
+    border-radius: 10px;
+    background: #f8f8fc;
+    color: #171717;
+    font: inherit;
+}
+
+#roomEquipmentMessage:empty {
+    display: none;
+}
+
+#retryRoomEquipment {
+    margin-top: 12px;
+}
+
+[data-theme="dark"] .admin-equipment {
     border-color: var(--theme-border);
 }
 
-[data-theme="dark"] :is(.admin-panel, .admin-dialog)
-.form-field :is(input, select) {
-    background: var(--theme-field);
-    color: var(--theme-text);
-    border-color: var(--theme-border);
-}
-
-[data-theme="dark"] .admin-room-number {
+[data-theme="dark"] .admin-equipment-help {
     color: var(--theme-muted);
 }
 
-[data-theme="dark"] .admin-status-active {
-    background: #203e30;
-    color: #9ce5b6;
+[data-theme="dark"] .admin-equipment-row input {
+    border-color: var(--theme-border);
+    background: var(--theme-field);
+    color: var(--theme-text);
 }
 
-[data-theme="dark"] .admin-status-inactive {
-    background: #363947;
-    color: #eee;
-}
-
-.admin-views {
+.admin-equipment-create {
     display: flex;
+    align-items: flex-end;
     flex-wrap: wrap;
     gap: 12px;
-    margin: 28px 0;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #d5d5e3;
 }
 
-.admin-views button {
-    min-height: 44px;
-    padding: 12px 22px;
-    border: 2px solid var(--brand-blue);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--brand-blue);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
+.admin-equipment-create .form-field {
+    flex: 1 1 180px;
+    min-width: 0;
 }
 
-.admin-views button:hover {
-    background: #eeeeff;
+.admin-equipment-create .button {
+    margin: 0;
+    font-size: 1rem;
 }
 
-.admin-views button[aria-pressed="true"] {
-    background: var(--brand-blue);
-    color: white;
+#equipmentCreateMessage:empty {
+    display: none;
 }
 
-[data-theme="dark"] .admin-views button {
-    border-color: var(--theme-link);
-    color: var(--theme-text);
-}
-
-[data-theme="dark"] .admin-views button:hover {
-    background: var(--theme-field);
-}
-
-[data-theme="dark"] .admin-views button[aria-pressed="true"] {
-    background: var(--brand-blue);
-    color: white;
-}
-
-#usersContent .admin-table select {
-    min-width: 160px;
-}
-
-#usersContent td small {
-    display: block;
-    margin-top: 8px;
-    color: #555;
-}
-
-[data-theme="dark"] #usersContent select {
-    background: var(--theme-field);
-    color: var(--theme-text);
+[data-theme="dark"] .admin-equipment-create {
     border-color: var(--theme-border);
 }
 
-[data-theme="dark"] #usersContent td small {
-    color: var(--theme-muted);
+@media (max-width: 600px) {
+    .admin-equipment-create .button {
+        width: 100%;
+    }
 }
 
+/* Mobil */
 @media (max-width: 600px) {
     .admin-page {
         padding: 96px 12px 24px;

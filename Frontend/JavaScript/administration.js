@@ -24,13 +24,9 @@
     const activeInput = get("roomActive");
     const activeField = get("activeField");
 
-    const deleteDialog = get("deleteDialog");
-    const deleteMessage = get("deleteMessage");
-
     let rooms = [];
     let categories = [];
     let editingId = null;
-    let deletingRoom = null;
     let busy = false;
     let loading = false;
     let isAdmin = false;
@@ -40,8 +36,7 @@
         window.location.replace("login.html");
     }
 
-    async function api(path, method = "GET", body) {
-        if (!hasActiveLogin()) {
+        async function api(path, method = "GET", body, readResponse = false) {        if (!hasActiveLogin()) {
             redirectToLogin();
             throw new Error("Du skal logge ind igen.");
         }
@@ -77,7 +72,7 @@
         if (response.status === 409) {
             throw new Error(
                 "Handlingen er i konflikt med eksisterende data. " +
-                "Lokalet kan eksempelvis være knyttet til bookinger."
+                "Elementet kan eksempelvis være knyttet til bookinger."
             );
         }
 
@@ -85,11 +80,13 @@
             throw new Error(`Handlingen mislykkedes (HTTP ${response.status}).`);
         }
 
-        // Oprettelse, ændring og sletning kræver ikke JSON-svaret.
-        if (method !== "GET") {
-            return;
+        if (response.status === 204) {
+            return null;
         }
 
+        if (method !== "GET" && !readResponse) {
+            return;
+        }
         const data = await response.json();
 
         if (sessionStorage.getItem("mercBookingToken") !== token) {
@@ -137,11 +134,10 @@
                 return matchesSearch && matchesStatus;
             })
             .sort((a, b) =>
-                String(a.name).localeCompare(
-                    String(b.name),
-                    "da",
-                    { numeric: true }
-                )
+                String(a.name).localeCompare(String(b.name), "da", {
+                    numeric: true,
+                    sensitivity: "base"
+                })
             );
 
         count.textContent = `Viser ${visible.length} af ${rooms.length} lokaler.`;
@@ -174,7 +170,7 @@
             nameCell.append(name, number);
             row.append(nameCell);
 
-            addCell(row, room.floor || "—");
+            addCell(row, floorValue(room.floor) || room.floor || "—");
             addCell(row, `${room.capacity} pladser`);
             addCell(row, room.category?.name || "Uden kategori");
 
@@ -198,9 +194,10 @@
 
             const remove = document.createElement("button");
             remove.type = "button";
+            remove.className = "admin-remove-user";
             remove.textContent = "Slet";
             remove.setAttribute("aria-label", `Slet ${room.name}`);
-            remove.addEventListener("click", () => openDelete(room));
+            remove.addEventListener("click", () => deleteRoom(room));
 
             actions.append(edit, remove);
             actionCell.append(actions);
@@ -273,12 +270,367 @@
         }
     }
 
+    const equipmentList = get("roomEquipmentList");
+    const equipmentMessage = get("roomEquipmentMessage");
+    const retryEquipment = get("retryRoomEquipment");
+
+    let equipmentReady = false;
+    let equipmentLoadVersion = 0;
+    let roomEquipmentRows = [];
+    let roomSaveUncertain = false;
+
+    function renderEquipment(types, assignments) {
+        equipmentList.replaceChildren();
+
+        const sortedTypes = [...types].sort((a, b) =>
+            a.name.localeCompare(b.name, "da", {
+                numeric: true,
+                sensitivity: "base"
+            })
+        );
+
+        for (const equipment of sortedTypes) {
+            const assignment = assignments.find(item =>
+                String(item.equipment.id) === String(equipment.id)
+            );
+
+            const row = document.createElement("div");
+            row.className = "admin-equipment-row";
+
+            const label = document.createElement("label");
+            label.htmlFor = `roomEquipment-${equipment.id}`;
+            label.textContent = equipment.name;
+
+            const input = document.createElement("input");
+            input.id = label.htmlFor;
+            input.type = "number";
+            input.min = "0";
+            input.max = "2147483647";
+            input.step = "1";
+            input.required = true;
+            input.value = String(assignment?.quantity ?? 0);
+            input.dataset.equipmentId = String(equipment.id);
+            input.setAttribute("aria-label", `Antal: ${equipment.name}`);
+
+            row.append(label, input);
+            equipmentList.append(row);
+        }
+    }
+
+    async function loadEditorEquipment() {
+        const version = ++equipmentLoadVersion;
+        const roomId = editingId;
+
+        equipmentReady = false;
+        saveButton.disabled = true;
+        retryEquipment.hidden = true;
+        equipmentList.replaceChildren();
+        equipmentMessage.textContent = "Henter udstyr...";
+
+        try {
+            const [types, assignments] = await Promise.all([
+                api("/Equipment/getAll"),
+                roomId === null
+                    ? Promise.resolve([])
+                    : api("/RoomEquipment/getAll")
+            ]);
+
+            if (
+                version !== equipmentLoadVersion ||
+                !editor.open ||
+                editingId !== roomId
+            ) {
+                return;
+            }
+
+            if (
+                !Array.isArray(types) ||
+                !Array.isArray(assignments) ||
+                types.some(item =>
+                    !Number.isInteger(item.id) ||
+                    item.id <= 0 ||
+                    typeof item.name !== "string"
+                )
+            ) {
+                throw new Error("Udstyrsdata har et uventet format.");
+            }
+
+            roomEquipmentRows = assignments.filter(item =>
+                String(item.room?.id) === String(roomId)
+            );
+
+            // Undgå at skjule eksisterende udstyr eller overskrive dubletter.
+            const seenTypes = new Set();
+
+            for (const item of roomEquipmentRows) {
+                const equipmentId = String(item.equipment?.id);
+
+                if (
+                    !Number.isInteger(item.id) ||
+                    !Number.isInteger(item.quantity) ||
+                    item.quantity < 0 ||
+                    !types.some(type => String(type.id) === equipmentId) ||
+                    seenTypes.has(equipmentId)
+                ) {
+                    throw new Error(
+                        "Lokalet har udstyrsdata, som skal kontrolleres i backend."
+                    );
+                }
+
+                seenTypes.add(equipmentId);
+            }
+
+            renderEquipment(types, roomEquipmentRows);
+
+            equipmentReady = true;
+            equipmentMessage.textContent = types.length
+                ? ""
+                : "Der er endnu ikke oprettet udstyrstyper.";
+        } catch (error) {
+            if (version !== equipmentLoadVersion || !editor.open) return;
+
+            console.error("Kunne ikke hente udstyr:", error);
+            equipmentMessage.textContent =
+                `${errorText(error)} Udstyret skal hentes, før du gemmer.`;
+
+            retryEquipment.hidden = false;
+        } finally {
+            if (version === equipmentLoadVersion && editor.open) {
+                saveButton.disabled =
+                    busy ||
+                    !equipmentReady ||
+                    roomSaveUncertain ||
+                    categories.length === 0;
+            }
+        }
+    }
+
+    function readEquipmentSelection() {
+        return [...equipmentList.querySelectorAll("[data-equipment-id]")]
+            .map(input => ({
+                equipmentId: Number(input.dataset.equipmentId),
+                quantity: Number(input.value)
+            }));
+    }
+
+    async function saveRoomEquipment(roomId, selection) {
+        // Hent den aktuelle tilstand, også hvis et tidligere forsøg
+        // kun fik gemt nogle af ændringerne.
+        const allAssignments = await api("/RoomEquipment/getAll");
+
+        if (!Array.isArray(allAssignments)) {
+            throw new Error("Udstyrslisten kunne ikke læses.");
+        }
+
+        const assignments = allAssignments.filter(item =>
+            String(item.room?.id) === String(roomId)
+        );
+
+        for (const selected of selection) {
+            const existing = assignments.filter(item =>
+                String(item.equipment?.id) === String(selected.equipmentId)
+            );
+
+            if (existing.length > 1) {
+                throw new Error(
+                    "Der findes flere tilknytninger af samme udstyr. Jonas skal kontrollere dem."
+                );
+            }
+
+            const assignment = existing[0];
+
+            if (selected.quantity === 0) {
+                if (assignment) {
+                    await api(
+                        `/RoomEquipment/delete/${assignment.id}`,
+                        "DELETE"
+                    );
+                }
+
+                continue;
+            }
+
+            const body = {
+                roomId,
+                equipmentId: selected.equipmentId,
+                quantity: selected.quantity
+            };
+
+            if (!assignment) {
+                await api("/RoomEquipment/create", "POST", body);
+            } else if (assignment.quantity !== selected.quantity) {
+                await api(
+                    `/RoomEquipment/update/${assignment.id}`,
+                    "PUT",
+                    body
+                );
+            }
+        }
+    }
+
+    const newEquipmentName = get("newEquipmentName");
+    const createEquipmentButton = get("createEquipmentType");
+    const equipmentCreateMessage = get("equipmentCreateMessage");
+
+    let creatingEquipment = false;
+
+    async function createEquipmentType() {
+        if (busy || creatingEquipment || !isAdmin || !equipmentReady) {
+            return;
+        }
+
+        const name = newEquipmentName.value.trim();
+
+        if (!name) {
+            newEquipmentName.setCustomValidity("Indtast navnet på udstyret.");
+            newEquipmentName.reportValidity();
+            return;
+        }
+
+        newEquipmentName.setCustomValidity("");
+
+        // Bevar brugerens antal, mens listen over typer opdateres.
+        const selection = readEquipmentSelection();
+        const originalSaveText = saveButton.textContent;
+
+        creatingEquipment = true;
+        setEditorBusy(true);
+
+        // Lås også de nye kontroller, uanset hvordan setEditorBusy er lavet.
+        newEquipmentName.disabled = true;
+        createEquipmentButton.disabled = true;
+        retryEquipment.disabled = true;
+
+        equipmentList.querySelectorAll("input").forEach(input => {
+            input.disabled = true;
+        });
+
+        equipmentCreateMessage.textContent = "Opretter udstyrstype...";
+
+        let postStarted = false;
+        let created = false;
+
+        try {
+            const types = await api("/Equipment/getAll");
+
+            if (!Array.isArray(types)) {
+                throw new Error("Udstyrslisten kunne ikke læses.");
+            }
+
+            const normalizedName = name.toLocaleLowerCase("da-DK");
+
+            const alreadyExists = types.some(type =>
+                String(type.name).trim().toLocaleLowerCase("da-DK") ===
+                normalizedName
+            );
+
+            if (alreadyExists) {
+                equipmentCreateMessage.textContent =
+                    "Der findes allerede en udstyrstype med det navn.";
+                return;
+            }
+
+            postStarted = true;
+
+            await api("/Equipment/create", "POST", { name });
+
+            created = true;
+            newEquipmentName.value = "";
+
+            const updatedTypes = await api("/Equipment/getAll");
+
+            if (
+                !Array.isArray(updatedTypes) ||
+                updatedTypes.some(type =>
+                    !Number.isInteger(type.id) ||
+                    type.id <= 0 ||
+                    typeof type.name !== "string"
+                )
+            ) {
+                throw new Error("Den opdaterede udstyrsliste kunne ikke læses.");
+            }
+
+            // Brug de indtastede antal frem for at hente dem fra databasen.
+            const preservedAssignments = selection.map(item => ({
+                equipment: { id: item.equipmentId },
+                quantity: item.quantity
+            }));
+
+            renderEquipment(updatedTypes, preservedAssignments);
+
+            equipmentMessage.textContent = "";
+            equipmentCreateMessage.textContent =
+                `"${name}" er oprettet. Angiv antal, og gem lokalet.`;
+        } catch (error) {
+            console.error("Kunne ikke oprette udstyrstype:", error);
+
+            equipmentCreateMessage.textContent = created
+                ? "Udstyrstypen er oprettet, men listen kunne ikke opdateres. Gem dine øvrige ændringer, og åbn lokaleeditoren igen."
+                : postStarted
+                    ? "Oprettelsen kunne ikke bekræftes. Gem dine øvrige ændringer, og åbn lokaleeditoren igen for at kontrollere listen, før du forsøger igen."
+                    : errorText(error);
+        } finally {
+            creatingEquipment = false;
+            setEditorBusy(false);
+
+            saveButton.textContent = originalSaveText;
+            saveButton.disabled =
+                !equipmentReady ||
+                roomSaveUncertain ||
+                categories.length === 0;
+
+            newEquipmentName.disabled = false;
+            createEquipmentButton.disabled = false;
+            retryEquipment.disabled = false;
+
+            equipmentList.querySelectorAll("input").forEach(input => {
+                input.disabled = false;
+            });
+        }
+    }
+
+    createEquipmentButton.addEventListener("click", createEquipmentType);
+
+    newEquipmentName.addEventListener("input", () => {
+        newEquipmentName.setCustomValidity("");
+        equipmentCreateMessage.textContent = "";
+    });
+
+    // Enter i dette felt opretter udstyrstypen i stedet for at gemme lokalet.
+    newEquipmentName.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            createEquipmentType();
+        }
+    });
+
+    retryEquipment.addEventListener("click", () => {
+        if (!busy) {
+            loadEditorEquipment();
+        }
+    });
+
+    editor.addEventListener("close", () => {
+        // Ignorer et gammelt svar, hvis dialogen lukkes under indlæsning.
+        equipmentLoadVersion++;
+    });
+
+    editor.addEventListener("cancel", event => {
+        if (busy) {
+            event.preventDefault();
+        }
+    });
+
     function openEditor(room = null) {
         if (!isAdmin || busy) return;
 
         form.reset();
+        newEquipmentName.value = "";
+        newEquipmentName.setCustomValidity("");
+        equipmentCreateMessage.textContent = "";
         editorMessage.textContent = "";
         editingId = room?.id ?? null;
+        roomSaveUncertain = false;
 
         for (const input of [nameInput, numberInput, floorInput]) {
             input.setCustomValidity("");
@@ -311,32 +663,35 @@
         }
 
         editor.showModal();
-        document.body.classList.add("menu-open");
+        editor.scrollTop = 0;
         nameInput.focus();
+        loadEditorEquipment();
     }
     
     function floorValue(value) {
-    const text = String(value ?? "").trim().toLowerCase();
+        const text = String(value ?? "").trim().toLowerCase();
 
-    const aliases = {
-        "0": "Stue",
-        "stue": "Stue",
-        "stueetagen": "Stue",
-        "ground floor": "Stue",
-        "first floor": "1",
-        "second floor": "2",
-        "third floor": "3",
-        "fourth floor": "4",
-        "fifth floor": "5"
-    };
+        const aliases = {
+            "0": "Stue",
+            "stue": "Stue",
+            "stueetage": "Stue",
+            "stueetagen": "Stue",
+            "ground floor": "Stue",
+            "first floor": "1",
+            "second floor": "2",
+            "third floor": "3",
+            "fourth floor": "4",
+            "fifth floor": "5"
+        };
 
-    if (aliases[text] !== undefined) {
-        return aliases[text];
+        if (Object.hasOwn(aliases, text)) {
+            return aliases[text];
+        }
+
+        const match = text.match(/^([1-5])(?:\.?\s*etage)?$/);
+
+        return match ? match[1] : "";
     }
-
-    const match = text.match(/^([1-5])(?:\.?\s*etage)?$/);
-    return match ? match[1] : "";
-}
 
     function populateFloors(selectedFloor) {
         const labels = [
@@ -389,7 +744,14 @@
     form.addEventListener("submit", async event => {
         event.preventDefault();
 
-        if (busy || !isAdmin) return;
+        if (
+            busy ||
+            !isAdmin ||
+            !equipmentReady ||
+            roomSaveUncertain
+        ) {
+            return;
+        }
 
         for (const input of [nameInput, numberInput, floorInput]) {
             input.setCustomValidity(
@@ -400,6 +762,7 @@
         if (!form.reportValidity()) return;
 
         const updating = editingId !== null;
+        const equipmentSelection = readEquipmentSelection();
 
         const body = {
             name: nameInput.value.trim(),
@@ -413,54 +776,119 @@
             body.isActive = activeInput.checked;
         }
 
+        let roomSaved = false;
+
         setEditorBusy(true);
+        retryEquipment.disabled = true;
+
+        equipmentList.querySelectorAll("input").forEach(input => {
+            input.disabled = true;
+        });
+
         editorMessage.textContent = "Gemmer lokale...";
 
         try {
-            await api(
-                updating
-                    ? `/rooms/update/${encodeURIComponent(editingId)}`
-                    : "/rooms/Create",
-                updating ? "PUT" : "POST",
-                body
-            );
+            if (updating) {
+                await api(
+                    `/rooms/update/${encodeURIComponent(editingId)}`,
+                    "PUT",
+                    body
+                );
+
+                roomSaved = true;
+            } else {
+                const createdRoom = await api(
+                    "/rooms/Create",
+                    "POST",
+                    body,
+                    true
+                );
+
+                if (
+                    !createdRoom ||
+                    !Number.isInteger(createdRoom.id) ||
+                    createdRoom.id <= 0
+                ) {
+                    throw new Error(
+                        "Serveren returnerede ikke det oprettede lokale-id."
+                    );
+                }
+
+                // Behold id'et, hvis udstyret fejler bagefter.
+                // Et nyt forsøg må ikke oprette endnu et lokale.
+                editingId = createdRoom.id;
+                roomSaved = true;
+
+                editorTitle.textContent = "Rediger lokale";
+                saveButton.textContent = "Gem ændringer";
+                activeField.hidden = false;
+                activeInput.checked = true;
+            }
+
+            editorMessage.textContent = "Gemmer udstyr...";
+
+            await saveRoomEquipment(editingId, equipmentSelection);
 
             editor.close();
 
             await loadAdmin(
-                updating ? "Lokalet er opdateret." : "Lokalet er oprettet."
+                updating
+                    ? "Lokalet og udstyret er opdateret."
+                    : "Lokalet er oprettet med det valgte udstyr."
             );
         } catch (error) {
-            console.error("Kunne ikke gemme lokale:", error);
+            console.error("Kunne ikke gemme lokale og udstyr:", error);
 
-            editorMessage.textContent =
-                `${errorText(error)} Kontrollér listen, før du forsøger igen, ` +
-                "hvis du er i tvivl om, hvorvidt ændringen blev gemt.";
+            if (roomSaved) {
+                editorMessage.textContent =
+                    "Lokalet er gemt, men ikke alle udstyrsændringer kunne bekræftes. " +
+                    "Du kan trykke Gem ændringer igen. Vi henter først den aktuelle " +
+                    `udstyrsliste, så allerede gemte tilknytninger genbruges. ${errorText(error)}`;
+            } else {
+                // Ved et uklart svar fra lokaleoprettelsen kender vi ikke id'et.
+                // Blokér gentagelse, så der ikke oprettes et ekstra lokale.
+                roomSaveUncertain = true;
+
+                editorMessage.textContent =
+                    `${errorText(error)} Luk dialogen, og opdater lokalelisten ` +
+                    "for at kontrollere, om ændringen blev gemt, før du prøver igen.";
+            }
         } finally {
             setEditorBusy(false);
+            retryEquipment.disabled = false;
+
+            equipmentList.querySelectorAll("input").forEach(input => {
+                input.disabled = false;
+            });
+
+            saveButton.disabled =
+                !equipmentReady ||
+                roomSaveUncertain ||
+                categories.length === 0;
         }
     });
 
-    function openDelete(room) {
+    async function deleteRoom(room) {
         if (!isAdmin || busy) return;
 
-        deletingRoom = room;
-        deleteMessage.textContent = "";
-        get("deleteSummary").textContent =
-            `Du er ved at slette lokalet ${room.name} (${room.number}).`;
+        const confirmed = await MercConfirm.ask({
+            title: "Slet lokale?",
+            message:
+                `Lokale: ${room.name}\n` +
+                `Nummer: ${room.number || "—"}\n` +
+                `Etage: ${room.floor || "—"}\n` +
+                `Type: ${room.category?.name || "Uden kategori"}\n\n` +
+                "Lokalet bliver slettet. Handlingen kan ikke fortrydes. " +
+                "Du kan i stedet gøre lokalet inaktivt via Rediger.",
+            confirmText: "Ja, slet",
+            cancelText: "Behold lokale",
+            danger: true
+        });
 
-        deleteDialog.showModal();
-        document.body.classList.add("menu-open");
-    }
+        if (!confirmed) return;
 
-    get("confirmDelete").addEventListener("click", async () => {
-        if (busy || !isAdmin || !deletingRoom) return;
-
-        const room = deletingRoom;
         busy = true;
-        get("confirmDelete").disabled = true;
-        get("cancelDelete").disabled = true;
-        deleteMessage.textContent = "Sletter lokale...";
+        message.textContent = "Sletter lokale...";
 
         try {
             await api(
@@ -468,38 +896,23 @@
                 "DELETE"
             );
 
-            deleteDialog.close();
+            busy = false;
             await loadAdmin(`Lokalet ${room.name} er slettet.`);
+            MercNotifications.show("Lokalet er slettet.");
         } catch (error) {
             console.error("Kunne ikke slette lokale:", error);
 
-            deleteMessage.textContent =
+            message.textContent =
                 `${errorText(error)} Hvis lokalet bruges af bookinger, ` +
                 "kan du i stedet gøre det inaktivt via Rediger.";
         } finally {
             busy = false;
-            get("confirmDelete").disabled = false;
-            get("cancelDelete").disabled = false;
         }
-    });
+    }
 
     get("createRoom").addEventListener("click", () => openEditor());
     get("closeEditor").addEventListener("click", closeEditor);
     get("cancelEditor").addEventListener("click", closeEditor);
-
-    get("cancelDelete").addEventListener("click", () => {
-        if (!busy) deleteDialog.close();
-    });
-
-    for (const dialog of [editor, deleteDialog]) {
-        dialog.addEventListener("cancel", event => {
-            if (busy) event.preventDefault();
-        });
-
-        dialog.addEventListener("close", () => {
-            document.body.classList.remove("menu-open");
-        });
-    }
 
     search.addEventListener("input", renderRooms);
     statusFilter.addEventListener("change", renderRooms);
@@ -515,11 +928,183 @@
     let currentAdminId = null;
     let usersBusy = false;
 
+    const userEditor = get("userEditor");
+    const userEditorForm = get("userEditorForm");
+    const editUsername = get("editUsername");
+    const editUserEmail = get("editUserEmail");
+    const userEditorMessage = get("userEditorMessage");
+    const saveUserButton = get("saveUser");
+    const closeUserEditorButton = get("closeUserEditor");
+    const cancelUserEditorButton = get("cancelUserEditor");
+
+    let editingUser = null;
+    let savingUser = false;
+
+    function openUserEditor(user) {
+        if (usersBusy || savingUser || userEditor.open) return;
+
+        editingUser = user;
+
+        userEditorForm.reset();
+        editUsername.setCustomValidity("");
+
+        editUsername.value = user.username ?? "";
+        editUserEmail.value = user.email ?? "";
+
+        userEditorMessage.textContent = "";
+        get("userEditorTitle").textContent =
+            `Rediger bruger: ${user.username}`;
+
+        userEditor.showModal();
+        editUsername.focus();
+    }
+
+    function closeUserEditor() {
+        if (savingUser) return;
+
+        userEditor.close();
+    }
+
+    function setUserEditorBusy(value) {
+        savingUser = value;
+
+        editUsername.disabled = value;
+        editUserEmail.disabled = value;
+        saveUserButton.disabled = value;
+        closeUserEditorButton.disabled = value;
+        cancelUserEditorButton.disabled = value;
+
+        saveUserButton.textContent = value
+            ? "Gemmer..."
+            : "Gem ændringer";
+
+        userEditorForm.setAttribute("aria-busy", String(value));
+    }
+
+    closeUserEditorButton.addEventListener("click", closeUserEditor);
+    cancelUserEditorButton.addEventListener("click", closeUserEditor);
+
+    userEditor.addEventListener("cancel", event => {
+        if (savingUser) {
+            event.preventDefault();
+        }
+    });
+
+    userEditor.addEventListener("close", () => {
+        editingUser = null;
+        userEditorForm.reset();
+        editUsername.setCustomValidity("");
+        userEditorMessage.textContent = "";
+    });
+
+    editUsername.addEventListener("input", () => {
+        editUsername.setCustomValidity("");
+        userEditorMessage.textContent = "";
+    });
+
+    editUserEmail.addEventListener("input", () => {
+        userEditorMessage.textContent = "";
+    });
+
+    userEditorForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (savingUser || usersBusy || !editingUser) return;
+
+        editUsername.value = editUsername.value.trim();
+        editUserEmail.value = editUserEmail.value.trim();
+
+        editUsername.setCustomValidity(
+            editUsername.value ? "" : "Indtast et brugernavn."
+        );
+
+        if (!userEditorForm.reportValidity()) return;
+
+        const user = editingUser;
+        const payload = {
+            username: editUsername.value,
+            email: editUserEmail.value
+        };
+
+        usersBusy = true;
+        reloadUsers.disabled = true;
+        setUserEditorBusy(true);
+        renderUsers();
+
+        userEditorMessage.textContent = "Gemmer brugeroplysninger...";
+
+        let saved = false;
+
+        try {
+            await api(
+                `/users/update/${encodeURIComponent(user.id)}`,
+                "PUT",
+                payload
+            );
+
+            user.username = payload.username;
+            user.email = payload.email;
+
+            saved = true;
+        } catch (error) {
+            userEditorMessage.textContent =
+                `${errorText(error)} Kontrollér oplysningerne i brugerlisten, ` +
+                "hvis du er i tvivl om, hvorvidt ændringen blev gemt.";
+        } finally {
+            usersBusy = false;
+            reloadUsers.disabled = false;
+            setUserEditorBusy(false);
+            renderUsers();
+        }
+
+        if (saved) {
+            userEditor.close();
+
+            usersMessage.textContent =
+                `Oplysningerne for ${user.username} er blevet opdateret.`;
+
+            MercNotifications.show("Brugeroplysningerne er gemt.");
+        }
+    });
+
     const roleLabels = {
         Student: "Elev",
         Teacher: "Lærer",
         Admin: "Administrator"
     };
+
+    function closeAdminPasswordMenus() {
+        for (const dropdown of usersTableBody.querySelectorAll(
+            ".admin-password-dropdown"
+        )) {
+            dropdown.querySelector(".admin-password-menu").hidden = true;
+
+            dropdown.querySelector(".admin-password-toggle")
+                .setAttribute("aria-expanded", "false");
+        }
+    }
+
+    document.addEventListener("click", event => {
+        if (!event.target.closest(".admin-password-dropdown")) {
+            closeAdminPasswordMenus();
+        }
+    });
+
+    window.addEventListener("resize", () => {
+        closeAdminPasswordMenus();
+        });
+
+        document.addEventListener("scroll", event => {
+            // Tillad scrolling inde i selve menuen.
+            if (
+                event.target instanceof Element &&
+                event.target.closest(".admin-password-menu")
+            ) {
+                return;
+            }
+
+            closeAdminPasswordMenus();
+        }, true);
 
     function renderUsers() {
         usersTableBody.replaceChildren();
@@ -534,9 +1119,21 @@
                         .includes(query)
                 )
             )
-            .sort((a, b) =>
-                String(a.username).localeCompare(String(b.username), "da")
-            );
+            .sort((a, b) => {
+                const aIsSelf = Number(a.id) === currentAdminId;
+                const bIsSelf = Number(b.id) === currentAdminId;
+
+                // Egen konto altid øverst.
+                if (aIsSelf !== bIsSelf) {
+                    return aIsSelf ? -1 : 1;
+                }
+
+                return String(a.username).localeCompare(
+                    String(b.username),
+                    "da",
+                    { numeric: true, sensitivity: "base" }
+                );
+            });
 
         if (!visibleUsers.length) {
             const row = document.createElement("tr");
@@ -579,6 +1176,7 @@
             save.setAttribute("aria-label", `Gem rolle for ${user.username}`);
 
             const isSelf = Number(user.id) === currentAdminId;
+            row.classList.toggle("admin-own-account", isSelf);
 
             select.disabled = usersBusy || isSelf || !knownRole;
             save.disabled = true;
@@ -591,7 +1189,191 @@
                 updateUserRole(user, select.value);
             });
 
-            actions.append(save);
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.textContent = "Rediger";
+            editButton.disabled = usersBusy;
+
+            editButton.setAttribute(
+                "aria-label",
+                `Rediger ${user.username}`
+            );
+
+            editButton.addEventListener("click", () => {
+                openUserEditor(user);
+            });
+
+            const changePasswordButton = document.createElement("button");
+            changePasswordButton.type = "button";
+            changePasswordButton.textContent = "Skift adgangskode";
+            changePasswordButton.disabled = usersBusy;
+
+            changePasswordButton.setAttribute(
+                "aria-label",
+                `Skift adgangskode for ${user.username}`
+            );
+
+            changePasswordButton.addEventListener("click", () => {
+                openAdminPasswordDialog(user, "change", passwordToggle);
+            });
+
+            const resetPasswordButton = document.createElement("button");
+            resetPasswordButton.type = "button";
+            resetPasswordButton.textContent = "Nulstil via mail";
+            resetPasswordButton.disabled = usersBusy;
+
+            resetPasswordButton.setAttribute(
+                "aria-label",
+                `Nulstil adgangskode via mail for ${user.username}`
+            );
+
+            resetPasswordButton.addEventListener("click", () => {
+                openAdminPasswordDialog(user, "reset", passwordToggle);
+            });
+
+            // Rolle og dens gem-knap placeres sammen.
+            field.classList.add("admin-role-editor");
+            field.append(save);
+
+            function resizeRoleSelect() {
+                const label = select.selectedOptions[0]?.textContent || "Vælg rolle";
+
+                // Plads til teksten samt dropdown-pilen.
+                select.style.width = `${label.length + 7}ch`;
+            }
+
+            resizeRoleSelect();
+            select.addEventListener("change", resizeRoleSelect);
+
+            // Øvrige handlinger placeres i sidste kolonne.
+            editButton.classList.add("admin-edit-user");
+
+            const passwordDropdown = document.createElement("div");
+            passwordDropdown.className = "admin-password-dropdown";
+
+            const passwordToggle = document.createElement("button");
+            passwordToggle.type = "button";
+            passwordToggle.className = "admin-password-toggle";
+            passwordToggle.textContent = "Adgangskode ▾";
+            passwordToggle.disabled = usersBusy;
+            passwordToggle.setAttribute("aria-expanded", "false");
+            passwordToggle.setAttribute(
+                "aria-label",
+                `Adgangskodehandlinger for ${user.username}`
+            );
+
+            const passwordMenu = document.createElement("div");
+            passwordMenu.id = `passwordActions-${user.id}`;
+            passwordMenu.className = "admin-password-menu";
+            passwordMenu.hidden = true;
+
+            passwordToggle.setAttribute("aria-controls", passwordMenu.id);
+
+            function closePasswordMenu(restoreFocus = false) {
+                passwordMenu.hidden = true;
+                passwordToggle.setAttribute("aria-expanded", "false");
+
+                if (restoreFocus) {
+                    passwordToggle.focus();
+                }
+            }
+
+function positionPasswordMenu() {
+    const bounds = passwordToggle.getBoundingClientRect();
+    const menuBounds = passwordMenu.getBoundingClientRect();
+
+    const margin = 12;
+    const gap = 6;
+
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = document.documentElement.clientHeight;
+
+    const left = Math.max(
+        margin,
+        Math.min(
+            bounds.right - menuBounds.width,
+            viewportWidth - menuBounds.width - margin
+        )
+    );
+
+    let top = bounds.bottom + gap;
+
+    if (
+        top + menuBounds.height > viewportHeight - margin &&
+        bounds.top - gap - menuBounds.height >= margin
+    ) {
+        top = bounds.top - gap - menuBounds.height;
+    }
+
+    top = Math.max(
+        margin,
+        Math.min(top, viewportHeight - menuBounds.height - margin)
+    );
+
+        passwordMenu.style.left = `${left}px`;
+        passwordMenu.style.top = `${top}px`;
+    }
+
+    passwordToggle.addEventListener("click", () => {
+        const shouldOpen = passwordMenu.hidden;
+
+        closeAdminPasswordMenus();
+
+        if (!shouldOpen) return;
+
+        passwordMenu.style.visibility = "hidden";
+        passwordMenu.hidden = false;
+
+        positionPasswordMenu();
+
+        passwordMenu.style.visibility = "";
+        passwordToggle.setAttribute("aria-expanded", "true");
+    });
+
+            passwordDropdown.addEventListener("keydown", event => {
+                if (event.key === "Escape" && !passwordMenu.hidden) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closePasswordMenu(true);
+                }
+            });
+
+            passwordDropdown.addEventListener("focusout", event => {
+                if (!passwordDropdown.contains(event.relatedTarget)) {
+                    closePasswordMenu();
+                }
+            });
+
+            // Luk menuen, når en af handlingerne vælges.
+            passwordMenu.addEventListener("click", event => {
+                if (event.target.closest("button")) {
+                    closePasswordMenu();
+                }
+            });
+
+            passwordMenu.append(
+                changePasswordButton,
+                resetPasswordButton
+            );
+
+            passwordDropdown.append(passwordToggle, passwordMenu);
+            actions.append(editButton, passwordDropdown);
+
+            // Administratorer kan fjerne elever og lærere, men ikke sig selv eller andre administratorer.
+            if (!isSelf && user.role !== "Admin") {
+                const removeButton = document.createElement("button");
+                removeButton.type = "button";
+                removeButton.className = "admin-remove-user";
+                removeButton.textContent = "Fjern";
+                removeButton.disabled = usersBusy;
+                removeButton.setAttribute("aria-label", `Fjern ${user.username}`);
+
+                removeButton.addEventListener("click", () => {
+                    deleteUser(user);
+                });
+
+                actions.append(removeButton);
+            }            
             actionCell.append(actions);
 
             if (isSelf) {
@@ -699,10 +1481,298 @@
         }
     }
 
+    async function deleteUser(user) {
+        if (
+            usersBusy ||
+            Number(user.id) === currentAdminId ||
+            user.role === "Admin"
+        ) {
+            return;
+        }
+
+        const confirmed = await MercConfirm.ask({
+            title: "Fjern bruger?",
+            message:
+                `Bruger: ${user.username}\n` +
+                `E-mail: ${user.email || "Ingen e-mail"}\n` +
+                `Rolle: ${roleLabels[user.role] || user.role}\n\n` +
+                "Brugeren bliver fjernet og kan ikke længere logge ind. " +
+                "Handlingen kan ikke fortrydes.",
+            confirmText: "Ja, fjern",
+            cancelText: "Behold bruger",
+            danger: true
+        });
+
+        if (!confirmed) return;
+
+        usersBusy = true;
+        reloadUsers.disabled = true;
+        renderUsers();
+        usersMessage.textContent = "Fjerner bruger...";
+
+        try {
+            await api(
+                `/users/Delete/${encodeURIComponent(user.id)}`,
+                "DELETE"
+            );
+
+            users = users.filter(item => item.id !== user.id);
+
+            usersMessage.textContent =
+                `${user.username} er fjernet. Der er nu ${users.length} brugere.`;
+
+            MercNotifications.show("Brugeren er fjernet.");
+        } catch (error) {
+            console.error("Kunne ikke fjerne bruger:", error);
+
+            usersMessage.textContent =
+                `${errorText(error)} Opdater brugerlisten for at kontrollere, ` +
+                "om brugeren blev fjernet.";
+        } finally {
+            usersBusy = false;
+            reloadUsers.disabled = false;
+            renderUsers();
+        }
+    }
+
+    const adminPasswordDialog = get("adminPasswordDialog");
+    const adminPasswordForm = get("adminPasswordForm");
+    const adminPasswordFields = get("adminPasswordFields");
+    const adminPasswordAccount = get("adminPasswordAccount");
+
+    const adminNewPassword = get("adminNewPassword");
+    const adminRepeatPassword = get("adminRepeatPassword");
+    const adminShowPassword = get("adminShowPassword");
+
+    const adminPasswordMatch = get("adminPasswordMatch");
+    const submitAdminPassword = get("submitAdminPassword");
+
+    let adminPasswordMode = null;
+    function setText(id, text) {
+        const element = get(id);
+        if (element) element.textContent = text;
+    }
+    let adminPasswordTrigger = null;
+
+    function validateAdminPassword() {
+        const password = adminNewPassword.value;
+        const repeated = adminRepeatPassword.value;
+
+        const requirements = [
+            {
+                id: "adminPasswordLength",
+                valid: [...password].length >= 8,
+                label: "Mindst 8 tegn"
+            },
+            {
+                id: "adminPasswordUppercase",
+                valid: /\p{Lu}/u.test(password),
+                label: "Mindst ét stort bogstav"
+            },
+            {
+                id: "adminPasswordSpecial",
+                valid: /[\p{P}\p{S}]/u.test(password),
+                label: "Mindst ét specialtegn"
+            }
+        ];
+
+        for (const requirement of requirements) {
+            const item = get(requirement.id);
+
+            item.classList.toggle("is-valid", requirement.valid);
+            item.textContent = requirement.valid
+                ? `${requirement.label} — opfyldt`
+                : requirement.label;
+        }
+
+        adminNewPassword.setCustomValidity(
+            password && !requirements.every(item => item.valid)
+                ? "Adgangskoden skal opfylde alle tre krav."
+                : ""
+        );
+
+        const matches = password === repeated;
+
+        adminRepeatPassword.setCustomValidity(
+            repeated && !matches ? "Adgangskoderne skal være ens." : ""
+        );
+
+        if (!repeated) {
+            adminPasswordMatch.textContent = "";
+            adminPasswordMatch.removeAttribute("data-matches");
+        } else {
+            adminPasswordMatch.dataset.matches = String(matches);
+            adminPasswordMatch.textContent = matches
+                ? "Adgangskoderne er ens."
+                : "Adgangskoderne er ikke ens.";
+        }
+
+        // Skift: aktiv når alt er gyldigt. Nulstil: altid aktiv.
+        submitAdminPassword.disabled =
+            adminPasswordMode === "change" &&
+            (!password ||
+                !requirements.every(item => item.valid) ||
+                password !== repeated);
+    }
+
+    function openAdminPasswordDialog(user, mode, trigger) {
+        if (
+            usersBusy ||
+            adminPasswordDialog.open ||
+            !["change", "reset"].includes(mode)
+        ) {
+            return;
+        }
+
+        closeAdminPasswordMenus();
+
+        adminPasswordMode = mode;
+        adminPasswordTrigger = trigger;
+
+        adminPasswordForm.reset();
+
+        if (adminPasswordAccount) {
+            adminPasswordAccount.value = user.username ?? "";
+        }
+
+        adminNewPassword.type = "password";
+        adminRepeatPassword.type = "password";
+        adminNewPassword.setCustomValidity("");
+        adminRepeatPassword.setCustomValidity("");
+
+        const isReset = mode === "reset";
+
+        adminPasswordFields.hidden = isReset;
+        adminPasswordFields.disabled = isReset;
+
+        get("adminPasswordTitle").textContent = isReset
+            ? "Nulstil adgangskode via mail"
+            : "Skift brugerens adgangskode";
+
+        get("adminPasswordDescription").textContent = isReset
+            ? "Ved nulstilling erstattes brugerens adgangskode med en " +
+            "genereret adgangskode, som sendes til den registrerede e-mailadresse."
+            : "Vælg en ny adgangskode til brugeren. " +
+            "Den nuværende adgangskode vises ikke.";
+
+        get("adminPasswordUsername").textContent =
+            user.username || "Ukendt bruger";
+
+        get("adminPasswordEmail").textContent =
+            user.email || "Ingen e-mailadresse registreret";
+
+        submitAdminPassword.textContent = isReset
+            ? "Nulstil og send mail"
+            : "Gem adgangskode";
+
+        adminPasswordUser = user;
+
+        validateAdminPassword();
+        adminPasswordDialog.showModal();
+
+        if (isReset) {
+            get("cancelAdminPassword").focus();
+        } else {
+            adminNewPassword.focus();
+        }
+    }
+
+    adminNewPassword.addEventListener("input", validateAdminPassword);
+    adminRepeatPassword.addEventListener("input", validateAdminPassword);
+
+    adminShowPassword.addEventListener("change", () => {
+        const type = adminShowPassword.checked ? "text" : "password";
+
+        adminNewPassword.type = type;
+        adminRepeatPassword.type = type;
+    });
+
+    get("closeAdminPassword").addEventListener("click", () => {
+        adminPasswordDialog.close();
+    });
+
+    get("cancelAdminPassword").addEventListener("click", () => {
+        adminPasswordDialog.close();
+    });
+
+    adminPasswordDialog.addEventListener("close", () => {
+        adminPasswordForm.reset();
+
+        adminNewPassword.type = "password";
+        adminRepeatPassword.type = "password";
+        adminNewPassword.setCustomValidity("");
+        adminRepeatPassword.setCustomValidity("");
+
+        adminPasswordMatch.textContent = "";
+        adminPasswordMatch.removeAttribute("data-matches");
+        adminPasswordMode = null;
+
+        if (adminPasswordTrigger?.isConnected) {
+            adminPasswordTrigger.focus();
+        }
+
+        adminPasswordTrigger = null;
+    });
+
+    adminPasswordForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const user = adminPasswordUser;
+        if (!user || usersBusy) return;
+
+        const isReset = adminPasswordMode === "reset";
+
+        if (isReset && !String(user.email ?? "").trim()) return;
+
+        if (!isReset) {
+            validateAdminPassword();
+            if (!adminPasswordForm.reportValidity()) return;
+        }
+
+        const newPassword = adminNewPassword.value;
+
+        usersBusy = true;
+        submitAdminPassword.disabled = true;
+        renderUsers();
+
+        try {
+            if (isReset) {
+                await api(
+                    `/users/ResetPassword/${encodeURIComponent(user.id)}`,
+                    "PUT"
+                );
+            } else {
+                await api(
+                    `/users/changepassword/${encodeURIComponent(user.id)}`,
+                    "PUT",
+                    { oldPassword: "", newPassword }
+                );
+            }
+
+            adminPasswordDialog.close();
+
+            usersMessage.textContent = isReset
+                ? `En mail med ny adgangskode er sendt til ${user.username}.`
+                : `Adgangskoden for ${user.username} er ændret.`;
+
+            MercNotifications.show(
+                isReset ? "Mailen er sendt." : "Adgangskoden er ændret."
+            );
+        } catch (error) {
+            console.error("Kunne ikke ændre adgangskode:", error);
+            setText("adminPasswordAvailability", `${errorText(error)} Prøv igen.`);
+        } finally {
+            usersBusy = false;
+            renderUsers();
+            if (adminPasswordDialog.open) validateAdminPassword();
+        }
+    });
+
     userSearch.addEventListener("input", renderUsers);
     reloadUsers.addEventListener("click", loadUsers);
 
     function changeAdminView(view) {
+    closeAdminPasswordMenus();
     const showRooms = view === "rooms";
 
     get("roomsView").hidden = !showRooms;

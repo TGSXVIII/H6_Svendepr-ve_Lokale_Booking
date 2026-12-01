@@ -1,0 +1,297 @@
+.waitlist-page {
+    --waitlist-panel: #fff;
+    --waitlist-card: #f8f8fc;
+    --waitlist-text: #171717;
+    --waitlist-muted: #626274;
+    --waitlist-border: #d5d5e3;
+    --waitlist-hover: #efeeff;
+    --waitlist-danger: #b42318;
+
+    min-height: 100svh;
+    padding: 110px 24px 40px;
+    background:
+        linear-gradient(rgb(33 27 176 / 20%), rgb(12 43 100 / 15%)),
+        url("../../Utilities/Images/Mercantec_Skole.jpg")
+        center / cover fixed;
+}
+
+[data-theme="dark"] .waitlist-page {
+    --waitlist-panel: #20232e;
+    --waitlist-card: #2a2e3c;
+    --waitlist-text: #f3f4fa;
+    --waitlist-muted: #bec3d4;
+    --waitlist-border: #50566c;
+    --waitlist-hover: #34394b;
+    --waitlist-danger: #ffb4ac;
+
+    background-image:
+        linear-gradient(rgb(20 22 30 / 75%), rgb(20 22 30 / 75%)),
+        url("../../Utilities/Images/Mercantec_Skole.jpg");
+}
+
+.waitlist-panel {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 36px;
+    border-radius: 24px;
+    background: var(--waitlist-panel);
+    color: var(--waitlist-text);
+}
+
+.waitlist-logo {
+    display: block;
+    width: 220px;
+    max-width: 100%;
+    margin-bottom: 28px;
+}
+
+[data-theme="dark"] .waitlist-logo {
+    filter: brightness(0) invert(1);
+}
+
+.waitlist-panel h1 {
+    margin: 0 0 12px;
+}
+
+.waitlist-panel p,
+.waitlist-confirm p {
+    line-height: 1.6;
+}
+
+.waitlist-toolbar,
+.waitlist-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.waitlist-toolbar {
+    margin: 28px 0;
+}
+
+.waitlist-section {
+    margin-top: 36px;
+}
+
+.waitlist-section-heading h2 {
+    margin: 0;
+}
+
+.waitlist-history {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--waitlist-muted);
+}
+
+.waitlist-history input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--brand-blue);
+}
+
+.waitlist-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 24px;
+    margin-top: 20px;
+}
+
+.waitlist-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    min-width: 0;
+    padding: 26px;
+    border: 1px solid var(--waitlist-border);
+    border-radius: 20px;
+    background: var(--waitlist-card);
+}
+
+.waitlist-card h3 {
+    margin: 0;
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+}
+
+.waitlist-details {
+    display: grid;
+    gap: 14px;
+    width: 100%;
+    margin: 0;
+}
+
+.waitlist-details dt {
+    margin-bottom: 4px;
+    color: var(--waitlist-muted);
+    font-size: 0.9rem;
+}
+
+.waitlist-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.waitlist-status {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: #e9e9ef;
+    color: #444;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.waitlist-status[data-status="pending"] {
+    background: #fff0c2;
+    color: #704b00;
+}
+
+.waitlist-status[data-status="approved"] {
+    background: #dff4e7;
+    color: #145c32;
+}
+
+.waitlist-status[data-status="rejected"],
+.waitlist-status[data-status="cancelled"] {
+    background: #fde7e7;
+    color: #9b1c1c;
+}
+
+[data-theme="dark"] .waitlist-status {
+    background: #363947;
+    color: #eee;
+}
+
+[data-theme="dark"] .waitlist-status[data-status="pending"] {
+    background: #493b1d;
+    color: #ffe09a;
+}
+
+[data-theme="dark"] .waitlist-status[data-status="approved"] {
+    background: #203e30;
+    color: #9ce5b6;
+}
+
+[data-theme="dark"] .waitlist-status[data-status="rejected"],
+[data-theme="dark"] .waitlist-status[data-status="cancelled"] {
+    background: #422b30;
+    color: #ffb4ac;
+}
+
+.waitlist-card-actions,
+.waitlist-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.waitlist-card-actions {
+    width: 100%;
+    margin-top: auto;
+}
+
+.waitlist-card-actions button {
+    flex: 1;
+}
+
+.waitlist-page .button {
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.waitlist-secondary {
+    min-height: 44px;
+    padding: 12px 18px;
+    border: 1px solid var(--waitlist-border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--waitlist-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.waitlist-secondary:not(:disabled):hover {
+    background: var(--waitlist-hover);
+}
+
+.waitlist-secondary.waitlist-danger {
+    border-color: var(--waitlist-danger);
+    color: var(--waitlist-danger);
+}
+
+.waitlist-page button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.waitlist-confirm {
+    width: min(520px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 28px;
+    overflow-y: auto;
+    border: 1px solid var(--waitlist-border);
+    border-radius: 20px;
+    background: var(--waitlist-panel);
+    color: var(--waitlist-text);
+    scrollbar-width: thin;
+    scrollbar-color: var(--waitlist-border) transparent;
+}
+
+.waitlist-confirm::backdrop {
+    background: rgb(0 0 0 / 55%);
+}
+
+.waitlist-confirm h2 {
+    margin-top: 0;
+}
+
+.waitlist-confirm-actions {
+    justify-content: flex-end;
+    margin-top: 24px;
+}
+
+.waitlist-confirm .button.waitlist-danger {
+    background: #b42318;
+    color: #fff;
+}
+
+.waitlist-confirm .button.waitlist-danger:hover {
+    background: #8c1c13;
+}
+
+.waitlist-page:has(.waitlist-confirm[open]) {
+    overflow: hidden;
+}
+
+#waitlistMessage:empty {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .waitlist-page {
+        padding: 100px 12px 24px;
+    }
+
+    .waitlist-panel {
+        padding: 24px 18px;
+    }
+
+    .waitlist-card {
+        padding: 22px;
+    }
+
+    .waitlist-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .waitlist-confirm-actions button {
+        flex: 1;
+    }
+}
