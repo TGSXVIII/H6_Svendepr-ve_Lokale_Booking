@@ -196,6 +196,9 @@ public class WaitlistOffersController : ControllerBase
     [HttpGet("getById/{id}")]
     public async Task<IActionResult> GetById(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt tilbuds-ID.");
+
         var offer = await _context.WaitlistOffers
             .Where(o => o.Id == id)
             .Include(o => o.WaitlistEntry)
@@ -279,7 +282,7 @@ public class WaitlistOffersController : ControllerBase
             .FirstOrDefaultAsync();
 
         if (offer == null)
-            return NotFound();
+            return NotFound("Venteliste tilbuddet blev ikke fundet.");
 
         return Ok(offer);
     }
@@ -288,6 +291,9 @@ public class WaitlistOffersController : ControllerBase
     [HttpPost("create")]
     public async Task<IActionResult> Create(WaitlistOfferCreateDTO dto)
     {
+        if (dto.WaitlistEntryId <= 0 || dto.BookingId <= 0)
+            return BadRequest("Ugyldigt venteliste- eller booking-ID.");
+
         var waitlistEntry = await _context.WaitlistEntries
             .Include(w => w.User)
             .Include(w => w.Room)
@@ -297,6 +303,9 @@ public class WaitlistOffersController : ControllerBase
         if (waitlistEntry == null)
             return BadRequest("Waitlist entry does not exist.");
         
+        if (waitlistEntry.status != WaitlistStatus.Pending)
+            return Conflict("Ventelisteindgangen er ikke længere aktiv.");
+
         var booking = await _context.Bookings
             .Include(b => b.User)
             .Include(b => b.Room)
@@ -320,18 +329,26 @@ public class WaitlistOffersController : ControllerBase
         _context.WaitlistOffers.Add(newOffer);
         await _context.SaveChangesAsync();
 
-        await _emailService.SendEmailAsync(
-            newOffer.WaitlistEntry.User.Email,
-            "Venteliste tilbud - MercBooking",
-            $"""
-            <h2>Du har modtaget et tilbud på en booking!</h2>
-            <p>Rum: {newOffer.Booking.Room.Name}</p>
-            <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(newOffer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
-            <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(newOffer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
-            <p>Du kan nu acceptere eller afvise tilbuddet i MercBooking.</p>
-            <p>Status: Afventer svar</p>
-            """
-        );
+        bool emailSent = true;
+        try
+        {
+            await _emailService.SendEmailAsync(
+                newOffer.WaitlistEntry.User.Email,
+                "Venteliste tilbud - MercBooking",
+                $"""
+                <h2>Du har modtaget et tilbud på en booking!</h2>
+                <p>Rum: {newOffer.Booking.Room.Name}</p>
+                <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(newOffer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
+                <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(newOffer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
+                <p>Du kan nu acceptere eller afvise tilbuddet i MercBooking.</p>
+                <p>Status: Afventer svar</p>
+                """
+            );
+        }
+        catch
+        {
+            emailSent = false;
+        }
 
         var result = new WaitlistOfferGetDTO
         {
@@ -405,13 +422,29 @@ public class WaitlistOffersController : ControllerBase
             UpdatedAt = newOffer.UpdatedAt
         };
 
-        return CreatedAtAction(nameof(GetById), new { id = newOffer.Id }, result);
+        return CreatedAtAction(nameof(GetById), new { id = newOffer.Id }, new
+        {
+            Offer = result,
+            EmailSent = emailSent,
+            Message = emailSent
+                ? "Venteliste tilbud oprettet og en mail er sendt til brugeren."
+                : "Venteliste tilbud oprettet, men der opstod en fejl under sending af e-mail."
+        });
     }
 
     [Authorize(Roles = "Teacher,Admin")]
     [HttpPut("AnswerOffer/{id}")]
     public async Task<IActionResult> AnswerOffer(int id, OfferStatus answer)
     {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!int.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
+
+
+        if (!Enum.IsDefined(typeof(OfferStatus), answer))
+            return BadRequest("Ugyldig svar.");
+        
         var offer = await _context.WaitlistOffers
             .Include(o => o.WaitlistEntry)
                 .ThenInclude(w => w.User)
@@ -422,12 +455,21 @@ public class WaitlistOffersController : ControllerBase
         if (offer == null)
             return NotFound();
 
+        if (offer.Status != OfferStatus.Pending)
+        {
+            return Conflict("Tilbuddet er allerede blevet besvaret.");
+        }
+
+        if (offer.WaitlistEntry.UserId != userId && !User.IsInRole("Admin"))
+            return StatusCode(403, "Du har ikke tilladelse til at besvare dette tilbud.");
+
         offer.Status = answer;
         offer.UpdatedAt = DateTime.UtcNow;
         offer.WaitlistEntry.status = WaitlistStatus.Cancelled;
 
         await _context.SaveChangesAsync();
 
+        bool emailSent = true;
         if (answer == OfferStatus.Approved)
         {
             var booking = await _context.Bookings.FindAsync(offer.BookingId);
@@ -439,33 +481,48 @@ public class WaitlistOffersController : ControllerBase
                 await _context.SaveChangesAsync();
             }
 
-            await _emailService.SendEmailAsync(
-                offer.WaitlistEntry.User.Email,
-                "Venteliste tilbud godkendt - MercBooking",
-                $"""
-                <h2>Dit venteliste tilbud er blevet godkendt!</h2>
-                <p>Rum: {offer.Booking.Room.Name}</p>
-                <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
-                <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
-                <p>Status: Godkendt</p>
-                """
-            );
+            try
+            {
+                await _emailService.SendEmailAsync(
+                    offer.WaitlistEntry.User.Email,
+                    "Venteliste tilbud godkendt - MercBooking",
+                    $"""
+                    <h2>Dit venteliste tilbud er blevet godkendt!</h2>
+                    <p>Rum: {offer.Booking.Room.Name}</p>
+                    <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
+                    <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
+                    <p>Status: Godkendt</p>
+                    """
+                );
+            }
+            catch
+            {
+                emailSent = false;
+            }
         }
         else if (answer == OfferStatus.Rejected)
         {
-            await _emailService.SendEmailAsync(
-                offer.WaitlistEntry.User.Email,
-                "Venteliste tilbud afvist - MercBooking",
-                $"""
-                <h2>Du har afvist venteliste tilbuddet</h2>
-                <p>Rum: {offer.Booking.Room.Name}</p>
-                <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
-                <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
-                <p>Status: Afvist</p>
-                """
-            );
+            try
+            {
+                await _emailService.SendEmailAsync(
+                    offer.WaitlistEntry.User.Email,
+                    "Venteliste tilbud afvist - MercBooking",
+                    $"""
+                    <h2>Du har afvist venteliste tilbuddet</h2>
+                    <p>Rum: {offer.Booking.Room.Name}</p>
+                    <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
+                    <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
+                    <p>Status: Afvist</p>
+                    """
+                );
+            }
+            catch
+            {
+                emailSent = false;
+            }
 
             var waitlistEntry = await _context.WaitlistEntries
+                .Include(e => e.User)
                 .Where(e => 
                     e.status == WaitlistStatus.Pending &&
                     e.RoomId == offer.Booking.RoomId &&
@@ -480,7 +537,9 @@ public class WaitlistOffersController : ControllerBase
                 var newOffer = new WaitlistOffers
                 {
                     WaitlistEntryId = waitlistEntry.Id,
+                    WaitlistEntry = waitlistEntry,
                     BookingId = offer.Booking.Id,
+                    Booking = offer.Booking,
                     Status = OfferStatus.Pending,
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow
@@ -489,22 +548,29 @@ public class WaitlistOffersController : ControllerBase
                 _context.WaitlistOffers.Add(newOffer);
                 await _context.SaveChangesAsync();
 
-                await _emailService.SendEmailAsync(
-                    newOffer.WaitlistEntry.User.Email,
-                    "Nyt venteliste tilbud - MercBooking",
-                    $"""
-                    <h2>Du har modtaget et nyt tilbud på en booking!</h2>
-                    <p>Rum: {offer.Booking.Room.Name}</p>
-                    <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
-                    <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
-                    <p>Du kan nu acceptere eller afvise tilbuddet i MercBooking.</p>
-                    <p>Status: Afventer svar</p>
-                    """
-                );
+                try
+                {
+                    await _emailService.SendEmailAsync(
+                        newOffer.WaitlistEntry.User.Email,
+                        "Nyt venteliste tilbud - MercBooking",
+                        $"""
+                        <h2>Du har modtaget et nyt tilbud på en booking!</h2>
+                        <p>Rum: {offer.Booking.Room.Name}</p>
+                        <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
+                        <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
+                        <p>Du kan nu acceptere eller afvise tilbuddet i MercBooking.</p>
+                        <p>Status: Afventer svar</p>
+                        """
+                    );
+                }
+                catch
+                {
+                    emailSent = false;
+                }
             }
         }
 
-        return NoContent();
+        return Ok(emailSent ? "Offer besvaret." : "Offer besvaret, fejl under sending af e-mail.");
     }
 
 
@@ -512,7 +578,15 @@ public class WaitlistOffersController : ControllerBase
     [HttpPut("update/{id}")]
     public async Task<IActionResult> Update(int id, WaitlistOfferUpdateDTO dto)
     {
-        var offer = await _context.WaitlistOffers.FindAsync(id);
+        if (id <= 0)
+            return BadRequest("Ugyldigt tilbuds-ID.");
+        
+        var offer = await _context.WaitlistOffers
+            .Include(o => o.WaitlistEntry)
+                .ThenInclude(w => w.User)
+            .Include(o => o.Booking)
+                .ThenInclude(b => b.Room)
+            .FirstOrDefaultAsync(o => o.Id == id);
 
         if (offer == null)
             return NotFound();
@@ -536,25 +610,42 @@ public class WaitlistOffersController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        await _emailService.SendEmailAsync(
-            offer.WaitlistEntry.User.Email,
-            "Venteliste tilbud opdateret - MercBooking",
-            $"""
-            <h2>Dit venteliste tilbud er blevet opdateret</h2>
-            <p>Rum: {offer.Booking.Room.Name}</p>
-            <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
-            <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
-            <p>Status: {offer.Status}</p>
-            """
-        );
+        bool emailSent = true;
+        try
+        {
+            await _emailService.SendEmailAsync(
+                offer.WaitlistEntry.User.Email,
+                "Venteliste tilbud opdateret - MercBooking",
+                $"""
+                <h2>Dit venteliste tilbud er blevet opdateret</h2>
+                <p>Rum: {offer.Booking.Room.Name}</p>
+                <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingStart, TimeZoneInfo.Local) }</p>
+                <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(offer.Booking.BookingEnd, TimeZoneInfo.Local)}</p>
+                <p>Status: {offer.Status}</p>
+                """
+            );
+        }
+        catch
+        {
+            emailSent = false;
+        }
 
-        return NoContent();
+        return Ok(new
+        {
+            EmailSent = emailSent,
+            Message = emailSent
+                ? "Venteliste tilbud opdateret og en mail er sendt til brugeren."
+                : "Venteliste tilbud opdateret, men der opstod en fejl under sending af e-mail."
+        });
     }
 
     [Authorize(Roles = "Admin")]
     [HttpDelete("delete/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt tilbuds-ID.");
+
         var offer = await _context.WaitlistOffers.FindAsync(id);
 
         if (offer == null)
