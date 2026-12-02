@@ -64,6 +64,9 @@ public class WaitlistEntriesController : ControllerBase
     [HttpGet("getById/{id}")]
     public async Task<IActionResult> GetById(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt venteliste-ID.");
+
         var entry = await _context.WaitlistEntries
             .Where(w => w.Id == id)
             .Include(w => w.User)
@@ -105,7 +108,7 @@ public class WaitlistEntriesController : ControllerBase
             .FirstOrDefaultAsync();
 
         if (entry == null)
-            return NotFound();
+            return NotFound("Venteliste entry blev ikke fundet.");
 
         return Ok(entry);
     }
@@ -120,13 +123,23 @@ public class WaitlistEntriesController : ControllerBase
         {
             return Unauthorized();
         }
+
         var user = await _context.Users.FindAsync(userId);
         if (user == null)
-            return BadRequest("User does not exist.");
+            return BadRequest("Bruger findes ikke.");
 
         var room = await _context.Rooms.FindAsync(dto.RoomId);
         if (room == null)
-            return BadRequest("Room does not exist.");
+            return BadRequest("Rum findes ikke.");
+
+        if (dto.RequestedStart >= dto.RequestedEnd)
+            return BadRequest("Sluttidspunktet skal være efter starttidspunktet.");
+
+        if (dto.ParticipantCount <= 0)
+            return BadRequest("Antallet af deltagere skal være større end 0.");
+
+        if (!room.isActive)
+            return BadRequest("Der kan ikke oprettes en venteliste til et inaktivt lokale.");
 
         var newEntry = new WaitlistEntries
         {
@@ -146,23 +159,38 @@ public class WaitlistEntriesController : ControllerBase
         _context.WaitlistEntries.Add(newEntry);
         await _context.SaveChangesAsync();
 
-        await _emailService.SendEmailAsync(
-            user.Email,
-            "Venteliste oprettet - MercBooking",
-            $"""
-            <h2>Du er blevet tilføjet til ventelisten</h2>
-            <p>Rum: {room.Name}</p>
-            <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(newEntry.RequestedStart, TimeZoneInfo.Local)}</p>
-            <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(newEntry.RequestedEnd, TimeZoneInfo.Local)}</p>
-            <p>Antal deltagere: {newEntry.ParticipantCount}</p>
-            <p>Status: Afventer</p>
-            """
-        );
+        bool emailSent = true;
+        try
+        {
+            await _emailService.SendEmailAsync(
+                user.Email,
+                "Venteliste oprettet - MercBooking",
+                $"""
+                <h2>Du er blevet tilføjet til ventelisten</h2>
+                <p>Rum: {room.Name}</p>
+                <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(newEntry.RequestedStart, TimeZoneInfo.Local)}</p>
+                <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(newEntry.RequestedEnd, TimeZoneInfo.Local)}</p>
+                <p>Antal deltagere: {newEntry.ParticipantCount}</p>
+                <p>Status: Afventer</p>
+                """
+            );
+        }
+        catch
+        {
+            emailSent = false;
+        }
 
         return CreatedAtAction(
             nameof(GetById),
             new { id = newEntry.Id },
-            newEntry
+            new
+            {
+                Id = newEntry.Id,
+                EmailSent = emailSent,
+                Message = emailSent
+                    ? "Venteliste oprettet og en mail er sendt til dig."
+                    : "Venteliste oprettet, men mailen fejlede i at blive sendt."
+            }
         );
     }
 
@@ -171,24 +199,23 @@ public class WaitlistEntriesController : ControllerBase
     [HttpPut("update/{id}")]
     public async Task<IActionResult> Update(int id, WaitlistEntryUpdateDTO dto)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt venteliste-ID.");
+
         var entry = await _context.WaitlistEntries
             .Include(w => w.User)
             .Include(w => w.Room)
             .FirstOrDefaultAsync(w => w.Id == id);
 
         if (entry == null)
-            return NotFound();
-
-        var room = await _context.Rooms.FindAsync(dto.RoomId);
-        if (room == null)
-            return BadRequest("Room does not exist.");
+            return NotFound("Venteliste entry blev ikke fundet.");
 
         int actualUserId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
         string userRole = User.FindFirst(ClaimTypes.Role)!.Value;
 
-        if (entry.UserId != actualUserId && userRole != "admin")
+        if (entry.UserId != actualUserId && userRole != "Admin")
         {
-            return Forbid("You are not authorized to update this waitlist entry.");
+            return StatusCode(403, "Du har ikke tilladelse til at opdatere denne venteliste.");
         }
 
         DateTime oldStart = DateTime.MinValue;
@@ -199,8 +226,19 @@ public class WaitlistEntriesController : ControllerBase
         if (entry.RequestedEnd != dto.RequestedEnd && dto.RequestedEnd != DateTime.MinValue)
             oldEnd = entry.RequestedEnd;
 
-        entry.RoomId = dto.RoomId != 0 ? dto.RoomId : entry.RoomId;
-        entry.Room = room;
+        var room = await _context.Rooms.FindAsync(dto.RoomId);
+        if (room == null)
+            return BadRequest("Rum findes ikke.");
+        
+        if (dto.RoomId != 0)
+        {
+            if (!room.isActive)
+                return BadRequest("Der kan ikke vælges et inaktivt lokale.");
+                
+
+            entry.RoomId = dto.RoomId;
+            entry.Room = room;
+        }
         entry.RequestedStart = dto.RequestedStart != DateTime.MinValue ? dto.RequestedStart : entry.RequestedStart;
         entry.RequestedEnd = dto.RequestedEnd != DateTime.MinValue ? dto.RequestedEnd : entry.RequestedEnd;
         entry.Comment = dto.Comment;
@@ -230,49 +268,82 @@ public class WaitlistEntriesController : ControllerBase
                 """;
         }
 
-        await _emailService.SendEmailAsync(
-            entry.User.Email,
-            "Venteliste opdateret - MercBooking",
-            $"""
-            <h2>Din venteliste er blevet opdateret</h2>
-            <p>Rum: {entry.Room.Name}</p>
-            <p>Start:</p>
-            {startChanges}
-            <p>Slut:</p>
-            {endChanges}
-            """
-        );
+        bool emailSent = true;
+        try
+        {
+            await _emailService.SendEmailAsync(
+                entry.User.Email,
+                "Venteliste opdateret - MercBooking",
+                $"""
+                <h2>Din venteliste er blevet opdateret</h2>
+                <p>Rum: {entry.Room.Name}</p>
+                <p>Start:</p>
+                {startChanges}
+                <p>Slut:</p>
+                {endChanges}
+                """
+            );
+        } catch
+        {
+            emailSent = false;
+        }
 
-        return Ok("Waitlist entry updated.");
+        return Ok(emailSent ? "Ventelisten er blevet opdateret." : "Ventelisten er blevet opdateret, men der opstod en fejl ved afsendelse af e-mail.");
     }
 
     [Authorize(Roles = "Teacher,Admin")]
     [HttpPut("Cancel/{id}")]
     public async Task<IActionResult> Cancel(int id)
     {
-        var entry = await _context.WaitlistEntries.FindAsync(id);
+        if (id <= 0)
+            return BadRequest("Ugyldigt venteliste-ID.");
+
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!int.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
+
+
+        var entry = await _context.WaitlistEntries
+            .Include(w => w.User)
+            .Include(w => w.Room)
+            .FirstOrDefaultAsync(w => w.Id == id);
 
         if (entry == null)
-            return NotFound();
+            return NotFound("Venteliste entry blev ikke fundet.");
+
+        if (entry.UserId != userId && !User.IsInRole("Admin"))
+            return StatusCode(403, "Du har ikke tilladelse til at annullere denne venteliste.");
+
+        if (entry.status == WaitlistStatus.Cancelled)
+            return Conflict("Ventelisten er allerede annulleret.");
 
         entry.status = WaitlistStatus.Cancelled;
         entry.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
 
-        await _emailService.SendEmailAsync(
-            entry.User.Email,
-            "Venteliste annulleret - MercBooking",
-            $"""
-            <h2>Din venteliste er blevet annulleret</h2>
-            <p>Rum: {entry.Room.Name}</p>
-            <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(entry.RequestedStart, TimeZoneInfo.Local)}</p>
-            <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(entry.RequestedEnd, TimeZoneInfo.Local)}</p>
-            <p>Status: Annulleret</p>
-            """
-        );
+        bool emailSent = true;
+        try
+        {
+            await _emailService.SendEmailAsync(
+                entry.User.Email,
+                "Venteliste annulleret - MercBooking",
+                $"""
+                <h2>Din venteliste er blevet annulleret</h2>
+                <p>Rum: {entry.Room.Name}</p>
+                <p>Start: {TimeZoneInfo.ConvertTimeFromUtc(entry.RequestedStart, TimeZoneInfo.Local)}</p>
+                <p>Slut: {TimeZoneInfo.ConvertTimeFromUtc(entry.RequestedEnd, TimeZoneInfo.Local)}</p>
+                <p>Status: Annulleret</p>
+                """
+            );
+        }
+        catch
+        {
+            emailSent = false;
+        }
 
-        return NoContent();
+        return Ok(emailSent ? "Ventelisten er blevet annulleret." : "Ventelisten er blevet annulleret, men der opstod en fejl ved afsendelse af e-mail.");
     }
 
     // DELETE: api/WaitlistEntries/delete/5
@@ -280,10 +351,16 @@ public class WaitlistEntriesController : ControllerBase
     [HttpDelete("delete/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var entry = await _context.WaitlistEntries.FindAsync(id);
+        if (id <= 0)
+            return BadRequest("Ugyldigt venteliste-ID.");
+
+        var entry = await _context.WaitlistEntries
+            .Include(w => w.User)
+            .Include(w => w.Room)
+            .FirstOrDefaultAsync(w => w.Id == id);
 
         if (entry == null)
-            return NotFound();
+            return NotFound("Venteliste entry blev ikke fundet.");
 
         _context.WaitlistEntries.Remove(entry);
         await _context.SaveChangesAsync();

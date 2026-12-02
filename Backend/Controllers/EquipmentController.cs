@@ -32,6 +32,9 @@ public class EquipmentController : ControllerBase
     [HttpGet("getById/{id}")]
     public async Task<IActionResult> GetById(int id)
     {
+        if (id <= 0)
+            return BadRequest("Invalid udstyrs ID.");
+
         var equipment = await _context.Equipment
             .Where(e => e.Id == id)
             .Select(e => new EquipmentGetDTO
@@ -48,11 +51,17 @@ public class EquipmentController : ControllerBase
     }
 
     [Authorize]
-    [HttpGet("getByRoomId/{Id}")]
-    public async Task<IActionResult> GetByRoomId(int Id)
+    [HttpGet("getByRoomId/{id}")]
+    public async Task<IActionResult> GetByRoomId(int id)
     {
+        if (id <= 0)
+            return BadRequest("Invalid lokale ID.");
+
+        if (!await _context.Rooms.AnyAsync(r => r.Id == id))
+            return NotFound("Rum ikke fundet.");
+
         var roomEquipment = await _context.RoomEquipment
-            .Where(re => re.RoomId == Id)
+            .Where(re => re.RoomId == id)
             .Include(re => re.Equipment)
             .Select(re => new RoomEquipmentWithoutRoomGetDTO
             {
@@ -74,6 +83,9 @@ public class EquipmentController : ControllerBase
     [HttpPost("create")]
     public async Task<IActionResult> Create(EquipmentCreateDTO dto)
     {
+        if (await _context.Equipment.AnyAsync(e => e.Name == dto.Name))
+            return Conflict("Udstyr med dette navn eksisterer allerede.");
+
         var newEquipment = new Equipment
         {
             Name = dto.Name
@@ -100,6 +112,11 @@ public class EquipmentController : ControllerBase
     [HttpPut("update/{id}")]
     public async Task<IActionResult> Update(int id, EquipmentUpdateDTO dto)
     {
+        if (id <= 0)
+            return BadRequest("Invalid udstyrs ID.");
+
+        if (await _context.Equipment.AnyAsync(e => e.Name == dto.Name && e.Id != id))
+            return Conflict("Udstyr med dette navn eksisterer allerede.");
         var equipment = await _context.Equipment.FindAsync(id);
 
         if (equipment == null)
@@ -117,6 +134,12 @@ public class EquipmentController : ControllerBase
     [HttpDelete("delete/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (id <= 0)
+            return BadRequest("Invalid equipment ID.");
+
+        if (await _context.RoomEquipment.AnyAsync(re => re.EquipmentId == id))
+            return Conflict("Cannot delete equipment that is assigned to rooms.");
+
         var equipment = await _context.Equipment.FindAsync(id);
 
         if (equipment == null)

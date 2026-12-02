@@ -32,6 +32,9 @@ public class CategoriesController : ControllerBase
     [HttpGet("getById/{id}")]
     public async Task<IActionResult> GetById(int id)
     {
+        if (id <= 0)
+            return BadRequest("Invalid kategori ID.");
+        
         var category = await _context.Categories
             .Where(c => c.Id == id)
             .Select(c => new CategoryGetDTO
@@ -48,10 +51,16 @@ public class CategoriesController : ControllerBase
     }
 
     // POST: api/Categories/create
-    [Authorize]
+    [Authorize(Roles = "Teacher, Admin")]
     [HttpPost("create")]
     public async Task<IActionResult> Create(CategoryCreateDTO dto)
     {
+        if (string.IsNullOrWhiteSpace(dto.Name))
+            return BadRequest("Kategori navn må ikke være tomt.");
+
+        if (await _context.Categories.AnyAsync(c => c.Name == dto.Name))
+            return Conflict("Kategori med dette navn eksisterer allerede.");
+
         var newCategory = new Categories
         {
             Name = dto.Name
@@ -74,10 +83,19 @@ public class CategoriesController : ControllerBase
     }
 
     // PUT: api/Categories/update/5
-    [Authorize]
+    [Authorize(Roles = "Teacher, Admin")]
     [HttpPut("update/{id}")]
     public async Task<IActionResult> Update(int id, CategoryUpdateDTO dto)
     {
+        if (id <= 0)
+            return BadRequest("Invalid kategori ID.");
+
+        if (string.IsNullOrWhiteSpace(dto.Name))
+            return BadRequest("Kategori navn må ikke være tomt.");
+
+        if (await _context.Categories.AnyAsync(c => c.Name == dto.Name && c.Id != id))
+            return Conflict("Kategori med dette navn eksisterer allerede.");
+
         var category = await _context.Categories.FindAsync(id);
 
         if (category == null)
@@ -91,10 +109,16 @@ public class CategoriesController : ControllerBase
     }
 
     // DELETE: api/Categories/delete/5
-    [Authorize]
+    [Authorize(Roles = "Teacher, Admin")]
     [HttpDelete("delete/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (id <= 0)
+            return BadRequest("Invalid kategori ID.");
+
+        if (await _context.Rooms.AnyAsync(r => r.CategoryId == id))
+            return Conflict("Kan ikke slette kategori, da der er tilknyttede lokaler.");
+
         var category = await _context.Categories.FindAsync(id);
 
         if (category == null)
