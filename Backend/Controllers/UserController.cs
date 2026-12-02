@@ -40,6 +40,9 @@ public class UsersController : ControllerBase
     [HttpGet("GetUser/{id}")]
     public async Task<IActionResult> GetById(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt bruger-ID.");
+
         var user = await _context.Users.Where(u => u.Id == id).Select(u => new UserGetDTO
             {
                 Id = u.Id,
@@ -114,7 +117,7 @@ public class UsersController : ControllerBase
             u.Username == userDTO.Username ||
             u.Email == userDTO.Email))
         {
-            return BadRequest("Brugernavn eller email er allerede i brug.");
+            return Conflict("Brugernavn eller email er allerede i brug.");
         }
 
         Users newUser = new Users
@@ -148,6 +151,9 @@ public class UsersController : ControllerBase
     [HttpPut("update/{id}")]
     public async Task<IActionResult> Update(int id, UserUpdateDTO updatedUser)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt bruger-ID.");
+
         var user = await _context.Users.FindAsync(id);
         if (user == null)
             return NotFound();
@@ -168,7 +174,7 @@ public class UsersController : ControllerBase
             (u.Username == updatedUser.Username ||
             u.Email == updatedUser.Email)))
         {
-            return BadRequest("Brugernavn eller email er allerede i brug.");
+            return Conflict("Brugernavn eller email er allerede i brug.");
         }
 
         user.LastEditedById = userId;
@@ -184,6 +190,9 @@ public class UsersController : ControllerBase
     [HttpPut("updateRole/{id}")]
     public async Task<IActionResult> UpdateRole(int id, Role newRole)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt bruger-ID.");
+
         var user = await _context.Users.FindAsync(id);
 
         if (user == null)
@@ -191,7 +200,7 @@ public class UsersController : ControllerBase
 
         if (!Enum.IsDefined(typeof(Role), newRole))
         {
-            return BadRequest("Invalid role specified.");
+            return BadRequest("Ugyldig rolle angivet.");
         }
 
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -212,6 +221,9 @@ public class UsersController : ControllerBase
     [HttpPut("changepassword/{id}")]
     public async Task<IActionResult> ChangePassword(int id, UserChangePassDTO dto)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt bruger-ID.");
+
         var user = await _context.Users.FindAsync(id);
 
         if (user == null)
@@ -252,6 +264,9 @@ public class UsersController : ControllerBase
     [HttpPut("ResetPassword/{id}")]
     public async Task<IActionResult> ResetPassword(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt bruger-ID.");
+
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!int.TryParse(userIdClaim, out var userId))
             return Unauthorized();
@@ -259,7 +274,7 @@ public class UsersController : ControllerBase
         var user = await _context.Users.FindAsync(id);
 
         if (user == null)
-            return NotFound();
+            return NotFound("Bruger findes ikke.");
 
         // Generate a random temporary password
         const string characters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz1234567890!@#$%";
@@ -276,19 +291,25 @@ public class UsersController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        // Send email
-        await _emailService.SendEmailAsync(
-            user.Email,
-            "MercBooking - Nulstilling af adgangskode",
-            $"""
-            <h2>Din adgangskode er blevet nulstillet</h2>
-            <p>En administrator har nulstillet din adgangskode.</p>
-            <p>Din nye adgangskode er:</p>
-            <h3>{temporaryPassword}</h3>
-            <p>Du bedes ændre din adgangskode ved næste login.</p>
-            <p>Med venlig hilsen<br>MercBooking</p>
-            """
-        );
+        try
+        {
+            // Send email
+            await _emailService.SendEmailAsync(
+                user.Email,
+                "MercBooking - Nulstilling af adgangskode",
+                $"""
+                <h2>Din adgangskode er blevet nulstillet</h2>
+                <p>En administrator har nulstillet din adgangskode.</p>
+                <p>Din nye adgangskode er:</p>
+                <h3>{temporaryPassword}</h3>
+                <p>Du bedes ændre din adgangskode ved næste login.</p>
+                <p>Med venlig hilsen<br>MercBooking</p>
+                """
+            );
+        }catch
+        {
+            return StatusCode(500, "Adgangskoden blev nulstillet, men mailen kunne ikke sendes. midlertidig adgangskode: " + temporaryPassword);
+        }
 
         return Ok("En mail er blevet sendt til brugeren.");
     }
@@ -298,6 +319,8 @@ public class UsersController : ControllerBase
     [HttpDelete("Delete/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt bruger-ID.");
 
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!int.TryParse(userIdClaim, out var userId))

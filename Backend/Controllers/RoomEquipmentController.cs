@@ -52,6 +52,9 @@ public class RoomEquipmentController : ControllerBase
     [HttpGet("getById/{id}")]
     public async Task<IActionResult> GetById(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt lokaleudstyr-ID.");
+        
         var roomEquipment = await _context.RoomEquipment
             .Where(re => re.Id == id)
             .Include(re => re.Room)
@@ -84,7 +87,7 @@ public class RoomEquipmentController : ControllerBase
             .FirstOrDefaultAsync();
 
         if (roomEquipment == null)
-            return NotFound();
+            return NotFound("Lokaleudstyret blev ikke fundet.");
 
         return Ok(roomEquipment);
     }
@@ -93,18 +96,28 @@ public class RoomEquipmentController : ControllerBase
     [HttpPost("create")]
     public async Task<IActionResult> Create(RoomEquipmentCreateDTO dto)
     {
+        if (dto.Quantity <= 0)
+            return BadRequest("Antallet skal være større end 0.");
+
         var room = await _context.Rooms
         .Include(r => r.Category)
         .FirstOrDefaultAsync(r => r.Id == dto.RoomId);
         if (room == null)
         {
-            return BadRequest("Room does not exist.");
+            return BadRequest("Lokalet findes ikke.");
         }
 
         var equipment = await _context.Equipment.FindAsync(dto.EquipmentId);
         if (equipment == null)
         {
-            return BadRequest("Equipment does not exist.");
+            return BadRequest("Udstyret findes ikke.");
+        }
+
+        if (await _context.RoomEquipment.AnyAsync(re =>
+            re.RoomId == dto.RoomId &&
+            re.EquipmentId == dto.EquipmentId))
+        {
+            return Conflict("Dette udstyr er allerede tilknyttet lokalet.");
         }
 
         var newRoomEquipment = new RoomEquipment
@@ -151,21 +164,35 @@ public class RoomEquipmentController : ControllerBase
     [HttpPut("update/{id}")]
     public async Task<IActionResult> Update(int id, RoomEquipmentUpdateDTO dto)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt lokaleudstyr-ID.");
+
+        if (dto.Quantity <= 0)
+            return BadRequest("Antallet skal være større end 0.");
+
         var roomEquipment = await _context.RoomEquipment.FindAsync(id);
 
         if (roomEquipment == null)
-            return NotFound();
+            return NotFound("Lokaleudstyret blev ikke fundet.");
 
         var room = await _context.Rooms.FindAsync(dto.RoomId);
         if (room == null)
         {
-            return BadRequest("Room does not exist.");
+            return BadRequest("Lokalet findes ikke.");
         }
 
         var equipment = await _context.Equipment.FindAsync(dto.EquipmentId);
         if (equipment == null)
         {
-            return BadRequest("Equipment does not exist.");
+            return BadRequest("Udstyret findes ikke.");
+        }
+
+        if (await _context.RoomEquipment.AnyAsync(re =>
+            re.RoomId == dto.RoomId &&
+            re.EquipmentId == dto.EquipmentId &&
+            re.Id != id))
+        {
+            return Conflict("Dette udstyr er allerede tilknyttet lokalet.");
         }
 
         roomEquipment.RoomId = dto.RoomId;
@@ -183,10 +210,13 @@ public class RoomEquipmentController : ControllerBase
     [HttpDelete("delete/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (id <= 0)
+        return BadRequest("Ugyldigt lokaleudstyr-ID.");
+
         var roomEquipment = await _context.RoomEquipment.FindAsync(id);
 
         if (roomEquipment == null)
-            return NotFound();
+            return NotFound("Lokaleudstyret blev ikke fundet.");
 
         _context.RoomEquipment.Remove(roomEquipment);
         await _context.SaveChangesAsync();

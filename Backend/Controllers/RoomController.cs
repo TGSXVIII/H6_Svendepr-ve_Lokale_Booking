@@ -74,6 +74,12 @@ public class RoomsController : ControllerBase
     [HttpGet("getByCategory/{categoryId}")]
     public async Task<IActionResult> GetByCategory(int categoryId)
     {
+        if (categoryId <= 0)
+            return BadRequest("Ugyldigt kategori-ID.");
+
+        if (!await _context.Categories.AnyAsync(c => c.Id == categoryId))
+            return NotFound("Kategorien blev ikke fundet.");
+
         var rooms = await _context.Rooms
             .Where(r => r.CategoryId == categoryId)
             .Where(r => r.isActive)
@@ -103,18 +109,31 @@ public class RoomsController : ControllerBase
     public async Task<IActionResult> GetNotBooked(DateTime start, DateTime end)
     {
         if (start >= end)
-            return BadRequest("Invalid date range.");
+            return BadRequest("Ugyldigt tidsinterval. Sluttidspunktet skal være efter starttidspunktet.");
 
         start = DateTime.SpecifyKind(start, DateTimeKind.Utc);
         end = DateTime.SpecifyKind(end, DateTimeKind.Utc);
 
         var bookedRoomIds = await _context.Bookings
-            .Where(b => b.BookingStart < end && b.BookingEnd > start)
+            .Where(b => b.Status != BookingStatus.Cancelled &&
+                    b.BookingStart < end &&
+                    b.BookingEnd > start)
             .Select(b => b.RoomId)
             .ToListAsync();
 
+        var waitlistedRoomIds = await _context.WaitlistEntries
+        .Where(w => w.status == WaitlistStatus.Pending &&
+                    w.RequestedStart < end &&
+                    w.RequestedEnd > start)
+        .Select(w => w.RoomId)
+        .ToListAsync();
+
+        var unavailableRoomIds = bookedRoomIds
+            .Union(waitlistedRoomIds)
+            .ToList();
+
         var rooms = await _context.Rooms
-            .Where(r => !bookedRoomIds.Contains(r.Id) && r.isActive)
+            .Where(r => !unavailableRoomIds.Contains(r.Id) && r.isActive)
             .Include(r => r.Category)
             .Select(r => new RoomGetDTO
             {
@@ -140,6 +159,9 @@ public class RoomsController : ControllerBase
     [HttpGet("GetById/{id}")]
     public async Task<IActionResult> GetById(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt lokale-ID.");
+
         var room = await _context.Rooms
             .Where(r => r.Id == id)
             .Include(r => r.Category)
@@ -160,7 +182,7 @@ public class RoomsController : ControllerBase
             .FirstOrDefaultAsync();
 
         if (room == null)
-            return NotFound();
+            return NotFound("Lokalet blev ikke fundet.");
 
         return Ok(room);
     }
@@ -174,13 +196,19 @@ public class RoomsController : ControllerBase
         var category = await _context.Categories.FindAsync(roomDTO.CategoryId);
 
         if (category == null)
-            return BadRequest("Category does not exist.");
+            return BadRequest("Kategorien findes ikke.");
 
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (!int.TryParse(userIdClaim, out var userId))
             return Unauthorized();
 
+        if (await _context.Rooms.AnyAsync(r =>
+            r.floor == roomDTO.floor &&
+            r.number == roomDTO.number))
+        {
+            return Conflict("Der findes allerede et lokale på denne etage med dette lokalenummer.");
+        }
 
         Rooms newRoom = new Rooms
         {
@@ -220,6 +248,9 @@ public class RoomsController : ControllerBase
     [HttpPut("update/{id}")]
     public async Task<IActionResult> Update(int id, RoomUpdateDTO roomDTO)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt lokale-ID.");
+        
         var room = await _context.Rooms.FindAsync(id);
 
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -229,7 +260,18 @@ public class RoomsController : ControllerBase
 
 
         if (room == null)
-            return NotFound();
+            return NotFound("Lokalet blev ikke fundet.");
+
+        if (!await _context.Categories.AnyAsync(c => c.Id == roomDTO.CategoryId))
+            return BadRequest("Kategorien findes ikke.");
+
+        if (await _context.Rooms.AnyAsync(r =>
+            r.floor == roomDTO.floor &&
+            r.number == roomDTO.number &&
+            r.Id != id))
+        {
+            return Conflict("Der findes allerede et lokale på denne etage med dette lokalenummer.");
+        }
 
         room.LastEditedById = userId;
         room.Name = roomDTO.Name;
@@ -249,12 +291,18 @@ public class RoomsController : ControllerBase
     [HttpDelete("Delete/{id}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (id <= 0)
+            return BadRequest("Ugyldigt lokale-ID.");
+
+        
+
         var room = await _context.Rooms.FindAsync(id);
 
         if (room == null)
-            return NotFound();
+            return NotFound("Lokalet blev ikke fundet.");
 
-        _context.Rooms.Remove(room);
+        room.isActive = false;
+        _context.Rooms.Update(room);
         await _context.SaveChangesAsync();
 
         return NoContent();
