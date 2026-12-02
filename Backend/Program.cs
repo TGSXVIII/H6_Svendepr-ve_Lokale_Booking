@@ -25,9 +25,9 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var connectionString = builder.Configuration
-    .GetConnectionString("MercBookingDb")
+    .GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException(
-        "Databaseforbindelsen MercBookingDb mangler.");
+        "Databaseforbindelsen DefaultConnection mangler.");
 
 builder.Services.AddScoped<IEmailService, EmailService>();
 
@@ -94,6 +94,8 @@ using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider
         .GetRequiredService<AppDbContext>();
+
+    await context.Database.MigrateAsync();
 
     await DbInitializer.SeedAsync(context);
 }
