@@ -73,7 +73,7 @@ public static class DbInitializer
             {
                 Name = "Classroom 101",
                 floor = "1",
-                number = "101",
+                number = "A.101",
                 Capacity = 30,
                 CategoryId = categories[0].Id
             },
@@ -81,31 +81,31 @@ public static class DbInitializer
             {
                 Name = "Classroom 102",
                 floor = "1",
-                number = "102",
+                number = "A.102",
                 Capacity = 25,
                 CategoryId = categories[0].Id
             },
             new Rooms
             {
-                Name = "Computer Room 201",
-                floor = "2",
-                number = "201",
+                Name = "Computer Room 103",
+                floor = "1",
+                number = "A.103",
                 Capacity = 20,
                 CategoryId = categories[1].Id
             },
             new Rooms
             {
-                Name = "Computer Room 202",
-                floor = "2",
-                number = "202",
+                Name = "Computer Room 104",
+                floor = "1",
+                number = "A.104",
                 Capacity = 25,
                 CategoryId = categories[1].Id
             },
             new Rooms
             {
-                Name = "Meeting Room 301",
-                floor = "3",
-                number = "301",
+                Name = "Meeting Room 106",
+                floor = "1",
+                number = "A.106",
                 Capacity = 10,
                 CategoryId = categories[2].Id
             }
@@ -139,7 +139,7 @@ public static class DbInitializer
                 Quantity = 1 
             },
 
-            // Computer Room 201
+            // Computer Room 103
             new RoomEquipment 
             { 
                 RoomId = rooms[2].Id, 
