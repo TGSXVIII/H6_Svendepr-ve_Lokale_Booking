@@ -1,7 +1,8 @@
 (() => {
-    const apiUrl = "http://localhost:5265/api";
+    const apiUrl = API_BASE_URL;
     const get = id => document.getElementById(id);
 
+    // Elementer til lokalelisten og dens filtre og beskeder.
     const content = get("adminContent");
     const message = get("adminMessage");
     const retry = get("retryAdmin");
@@ -10,6 +11,7 @@
     const count = get("roomCount");
     const tableBody = get("roomsTableBody");
 
+    // Elementer til formularen, der opretter og redigerer lokaler.
     const editor = get("roomEditor");
     const form = get("roomEditorForm");
     const editorTitle = get("editorTitle");
@@ -24,6 +26,7 @@
     const activeInput = get("roomActive");
     const activeField = get("activeField");
 
+    // Indlæste data og tilstand for lokalernes administration.
     let rooms = [];
     let categories = [];
     let editingId = null;
@@ -31,77 +34,83 @@
     let loading = false;
     let isAdmin = false;
 
+    // Fjerner login og sender brugeren til login-siden.
     function redirectToLogin() {
         clearLogin();
         window.location.replace("login.html");
     }
 
-        async function api(path, method = "GET", body, readResponse = false) {        if (!hasActiveLogin()) {
-            redirectToLogin();
-            throw new Error("Du skal logge ind igen.");
-        }
+        // Sender administrative API-kald og kontrollerer login og svar.
+        // Alle kald herunder kræver typisk Admin; backend godkender den enkelte handling yderligere.
+        async function api(path, method = "GET", body, readResponse = false) {
+            if (!hasActiveLogin()) {
+                redirectToLogin();
+                throw new Error("Du skal logge ind igen.");
+            }
 
-        const token = sessionStorage.getItem("mercBookingToken");
-        const headers = {
-            Authorization: `Bearer ${token}`
-        };
+            const token = sessionStorage.getItem("mercBookingToken");
+            const headers = {
+                Authorization: `Bearer ${token}`
+            };
 
-        if (body !== undefined) {
-            headers["Content-Type"] = "application/json";
-        }
+            if (body !== undefined) {
+                headers["Content-Type"] = "application/json";
+            }
 
-        const response = await fetch(`${apiUrl}${path}`, {
-            method,
-            headers,
-            body: body === undefined ? undefined : JSON.stringify(body)
-        });
+            const response = await fetch(`${apiUrl}${path}`, {
+                method,
+                headers,
+                body: body === undefined ? undefined : JSON.stringify(body)
+            });
 
-        if (sessionStorage.getItem("mercBookingToken") !== token) {
-            throw new Error("Dit login er ændret. Genindlæs siden.");
-        }
+            if (sessionStorage.getItem("mercBookingToken") !== token) {
+                throw new Error("Dit login er ændret. Genindlæs siden.");
+            }
 
-        if (response.status === 401) {
-            redirectToLogin();
-            throw new Error("Din session er udløbet.");
-        }
+            if (response.status === 401) {
+                redirectToLogin();
+                throw new Error("Din session er udløbet.");
+            }
 
-        if (response.status === 403) {
-            throw new Error("Du har ikke adgang til denne handling.");
-        }
+            if (response.status === 403) {
+                throw new Error("Du har ikke adgang til denne handling.");
+            }
 
-        if (response.status === 409) {
-            throw new Error(
-                "Handlingen er i konflikt med eksisterende data. " +
-                "Elementet kan eksempelvis være knyttet til bookinger."
-            );
-        }
+            if (response.status === 409) {
+                throw new Error(
+                    "Handlingen er i konflikt med eksisterende data. " +
+                    "Elementet kan eksempelvis være knyttet til bookinger."
+                );
+            }
 
-        if (!response.ok) {
-            throw new Error(`Handlingen mislykkedes (HTTP ${response.status}).`);
-        }
+            if (!response.ok) {
+                throw new Error(`Handlingen mislykkedes (HTTP ${response.status}).`);
+            }
 
-        if (response.status === 204) {
-            return null;
-        }
+            if (response.status === 204) {
+                return null;
+            }
 
-        if (method !== "GET" && !readResponse) {
-            return;
-        }
-        const data = await response.json();
+            if (method !== "GET" && !readResponse) {
+                return;
+            }
+            const data = await response.json();
 
-        if (sessionStorage.getItem("mercBookingToken") !== token) {
-            throw new Error("Dit login er ændret. Genindlæs siden.");
-        }
+            if (sessionStorage.getItem("mercBookingToken") !== token) {
+                throw new Error("Dit login er ændret. Genindlæs siden.");
+            }
 
-        return data;
+            return data;
     }
 
+    // Omdanner forbindelsesfejl og serverfejl til en læsbar besked.
     function errorText(error) {
         return error instanceof TypeError
             ? "Kunne ikke kontakte serveren."
             : error.message;
     }
 
+    // Tilføjer en celle med tekst til en tabelrække.
     function addCell(row, text) {
         const cell = document.createElement("td");
         cell.textContent = text;
@@ -109,6 +118,7 @@
         return cell;
     }
 
+    // Filtrerer og viser lokalernes oplysninger og handlinger i tabellen.
     function renderRooms() {
         tableBody.replaceChildren();
 
@@ -205,6 +215,7 @@
         }
     }
 
+    // Kontrollerer administratoradgang og henter lokaler og lokaletyper.
     async function loadAdmin(successMessage = "") {
         if (loading) return;
 
@@ -270,6 +281,7 @@
         }
     }
 
+    // Elementer og tilstand for udstyr i lokaleeditoren.
     const equipmentList = get("roomEquipmentList");
     const equipmentMessage = get("roomEquipmentMessage");
     const retryEquipment = get("retryRoomEquipment");
@@ -279,6 +291,7 @@
     let roomEquipmentRows = [];
     let roomSaveUncertain = false;
 
+    // Viser udstyrstyperne og de antal, der er knyttet til lokalet.
     function renderEquipment(types, assignments) {
         equipmentList.replaceChildren();
 
@@ -317,6 +330,7 @@
         }
     }
 
+    // Henter og kontrollerer udstyrsdata til den åbne lokaleeditor.
     async function loadEditorEquipment() {
         const version = ++equipmentLoadVersion;
         const roomId = editingId;
@@ -405,6 +419,7 @@
         }
     }
 
+    // Samler de indtastede antal for hver udstyrstype.
     function readEquipmentSelection() {
         return [...equipmentList.querySelectorAll("[data-equipment-id]")]
             .map(input => ({
@@ -413,6 +428,7 @@
             }));
     }
 
+    // Opretter, opdaterer eller fjerner lokalets udstyrstilknytninger.
     async function saveRoomEquipment(roomId, selection) {
         // Hent den aktuelle tilstand, også hvis et tidligere forsøg
         // kun fik gemt nogle af ændringerne.
@@ -474,6 +490,7 @@
 
     let creatingEquipment = false;
 
+    // Opretter en udstyrstype og bevarer de indtastede udstyrsantal.
     async function createEquipmentType() {
         if (busy || creatingEquipment || !isAdmin || !equipmentReady) {
             return;
@@ -621,6 +638,7 @@
         }
     });
 
+    // Åbner lokaleeditoren til et eksisterende lokale eller et nyt.
     function openEditor(room = null) {
         if (!isAdmin || busy) return;
 
@@ -672,6 +690,7 @@
         loadEditorEquipment();
     }
     
+    // Oversætter kendte etagebetegnelser til editorens fælles værdier.
     function floorValue(value) {
         const text = String(value ?? "").trim().toLowerCase();
 
@@ -697,6 +716,7 @@
         return match ? match[1] : "";
     }
 
+    // Udfylder etagevalget med eksisterende databasebetegnelser.
     function populateFloors(selectedFloor) {
         const labels = [
             ["Stue", "Stueetagen"],
@@ -723,6 +743,7 @@
         floorInput.selectedIndex = index >= 0 ? index + 1 : 0;
     }
 
+    // Låser eller åbner lokaleeditorens felter under en handling.
     function setEditorBusy(value) {
         busy = value;
 
@@ -731,6 +752,7 @@
         }
     }
 
+    // Lukker kun lokaleeditoren, når den ikke er optaget.
     function closeEditor() {
         if (!busy) editor.close();
     }
@@ -745,6 +767,7 @@
         editorMessage.textContent = "";
     });
 
+    // Gemmer først lokalet og derefter det valgte udstyr.
     form.addEventListener("submit", async event => {
         event.preventDefault();
 
@@ -872,6 +895,7 @@
         }
     });
 
+    // Beder om bekræftelse og sletter det valgte lokale.
     async function deleteRoom(room) {
         if (!isAdmin || busy) return;
 
@@ -922,6 +946,7 @@
     statusFilter.addEventListener("change", renderRooms);
     retry.addEventListener("click", () => loadAdmin());
 
+    // Elementer og tilstand til administration af brugere.
     const usersContent = get("usersContent");
     const usersMessage = get("usersMessage");
     const usersTableBody = get("usersTableBody");
@@ -932,6 +957,7 @@
     let currentAdminId = null;
     let usersBusy = false;
 
+    // Dialog og felter til redigering af en brugers oplysninger.
     const userEditor = get("userEditor");
     const userEditorForm = get("userEditorForm");
     const editUsername = get("editUsername");
@@ -944,6 +970,7 @@
     let editingUser = null;
     let savingUser = false;
 
+    // Åbner editoren med den valgte brugers navn og e-mail.
     function openUserEditor(user) {
         if (usersBusy || savingUser || userEditor.open) return;
 
@@ -963,12 +990,14 @@
         editUsername.focus();
     }
 
+    // Lukker kun brugereditoren, når oplysningerne ikke er ved at blive gemt.
     function closeUserEditor() {
         if (savingUser) return;
 
         userEditor.close();
     }
 
+    // Låser brugereditorens kontroller, mens en ændring gemmes.
     function setUserEditorBusy(value) {
         savingUser = value;
 
@@ -1010,6 +1039,7 @@
         userEditorMessage.textContent = "";
     });
 
+    // Gemmer det redigerede brugernavn og den redigerede e-mailadresse.
     userEditorForm.addEventListener("submit", async event => {
         event.preventDefault();
 
@@ -1077,6 +1107,7 @@
         Admin: "Administrator"
     };
 
+    // Lukker alle åbne adgangskodemenuer i brugertabellen.
     function closeAdminPasswordMenus() {
         for (const dropdown of usersTableBody.querySelectorAll(
             ".admin-password-dropdown"
@@ -1110,6 +1141,7 @@
             closeAdminPasswordMenus();
         }, true);
 
+    // Filtrerer og viser brugere med rollevalg og administrative handlinger.
     function renderUsers() {
         usersTableBody.replaceChildren();
 
@@ -1247,6 +1279,7 @@
             field.classList.add("admin-role-editor");
             field.append(save);
 
+            // Tilpasser rollefeltets bredde til den valgte rolle.
             function resizeRoleSelect() {
                 const label = select.selectedOptions[0]?.textContent || "Vælg rolle";
 
@@ -1281,6 +1314,7 @@
 
             passwordToggle.setAttribute("aria-controls", passwordMenu.id);
 
+            // Lukker brugerens adgangskodemenu og gendanner eventuelt fokus.
             function closePasswordMenu(restoreFocus = false) {
                 passwordMenu.hidden = true;
                 passwordToggle.setAttribute("aria-expanded", "false");
@@ -1290,6 +1324,7 @@
                 }
             }
 
+// Placerer adgangskodemenuen inden for skærmens synlige område.
 function positionPasswordMenu() {
     const bounds = passwordToggle.getBoundingClientRect();
     const menuBounds = passwordMenu.getBoundingClientRect();
@@ -1392,6 +1427,7 @@ function positionPasswordMenu() {
         }
     }
 
+    // Kontrollerer administratorrollen og henter brugerlisten.
     async function loadUsers() {
         if (usersBusy) return;
 
@@ -1437,6 +1473,7 @@ function positionPasswordMenu() {
         }
     }
 
+    // Bekræfter og gemmer en ændring af en brugers rolle.
     async function updateUserRole(user, newRole) {
         if (
             usersBusy ||
@@ -1487,6 +1524,7 @@ function positionPasswordMenu() {
         }
     }
 
+    // Bekræfter og fjerner en bruger, der må slettes.
     async function deleteUser(user) {
         if (
             usersBusy ||
@@ -1541,25 +1579,29 @@ function positionPasswordMenu() {
         }
     }
 
+    // Dialog, felter og tilstand til ændring eller nulstilling af adgangskoder.
     const adminPasswordDialog = get("adminPasswordDialog");
     const adminPasswordForm = get("adminPasswordForm");
     const adminPasswordFields = get("adminPasswordFields");
     const adminPasswordAccount = get("adminPasswordAccount");
 
+    // Felter til den nye adgangskode og visning af dens indhold.
     const adminNewPassword = get("adminNewPassword");
     const adminRepeatPassword = get("adminRepeatPassword");
     const adminShowPassword = get("adminShowPassword");
 
+    // Beskeder om validering og serverens svar samt knappen til handlingen.
     const adminPasswordMatch = get("adminPasswordMatch");
+    const adminPasswordAvailability = get("adminPasswordAvailability");
     const submitAdminPassword = get("submitAdminPassword");
 
+    // Holder styr på handlingen, den valgte bruger og usikre resultater.
     let adminPasswordMode = null;
-    function setText(id, text) {
-        const element = get(id);
-        if (element) element.textContent = text;
-    }
     let adminPasswordTrigger = null;
+    let adminPasswordUser = null;
+    let adminPasswordUncertain = false;
 
+    // Kontrollerer adgangskodekravene og styrer dialogens gem-knap.
     function validateAdminPassword() {
         const password = adminNewPassword.value;
         const repeated = adminRepeatPassword.value;
@@ -1613,14 +1655,16 @@ function positionPasswordMenu() {
                 : "Adgangskoderne er ikke ens.";
         }
 
-        // Skift: aktiv når alt er gyldigt. Nulstil: altid aktiv.
         submitAdminPassword.disabled =
-            adminPasswordMode === "change" &&
-            (!password ||
-                !requirements.every(item => item.valid) ||
-                password !== repeated);
+            usersBusy ||
+            adminPasswordUncertain ||
+            (adminPasswordMode === "change" &&
+                (!password ||
+                    !requirements.every(item => item.valid) ||
+                    password !== repeated));
     }
 
+    // Åbner adgangskodedialogen for den valgte bruger og handling.
     function openAdminPasswordDialog(user, mode, trigger) {
         if (
             usersBusy ||
@@ -1634,8 +1678,10 @@ function positionPasswordMenu() {
 
         adminPasswordMode = mode;
         adminPasswordTrigger = trigger;
+        adminPasswordUncertain = false;
 
         adminPasswordForm.reset();
+        adminPasswordAvailability.textContent = "";
 
         if (adminPasswordAccount) {
             adminPasswordAccount.value = user.username ?? "";
@@ -1694,11 +1740,15 @@ function positionPasswordMenu() {
     });
 
     get("closeAdminPassword").addEventListener("click", () => {
-        adminPasswordDialog.close();
+        if (!usersBusy) adminPasswordDialog.close();
     });
 
     get("cancelAdminPassword").addEventListener("click", () => {
-        adminPasswordDialog.close();
+        if (!usersBusy) adminPasswordDialog.close();
+    });
+
+    adminPasswordDialog.addEventListener("cancel", event => {
+        if (usersBusy) event.preventDefault();
     });
 
     adminPasswordDialog.addEventListener("close", () => {
@@ -1712,6 +1762,8 @@ function positionPasswordMenu() {
         adminPasswordMatch.textContent = "";
         adminPasswordMatch.removeAttribute("data-matches");
         adminPasswordMode = null;
+        adminPasswordUser = null;
+        adminPasswordUncertain = false;
 
         if (adminPasswordTrigger?.isConnected) {
             adminPasswordTrigger.focus();
@@ -1720,15 +1772,20 @@ function positionPasswordMenu() {
         adminPasswordTrigger = null;
     });
 
+    // Ændrer adgangskoden eller anmoder om nulstilling via e-mail.
     adminPasswordForm.addEventListener("submit", async event => {
         event.preventDefault();
 
         const user = adminPasswordUser;
-        if (!user || usersBusy) return;
+        if (!user || usersBusy || adminPasswordUncertain) return;
 
         const isReset = adminPasswordMode === "reset";
 
-        if (isReset && !String(user.email ?? "").trim()) return;
+        if (isReset && !String(user.email ?? "").trim()) {
+            adminPasswordAvailability.textContent =
+                "Brugeren har ingen e-mailadresse. Tilføj en e-mailadresse før nulstilling.";
+            return;
+        }
 
         if (!isReset) {
             validateAdminPassword();
@@ -1737,8 +1794,12 @@ function positionPasswordMenu() {
 
         const newPassword = adminNewPassword.value;
 
+        adminPasswordAvailability.textContent = "";
         usersBusy = true;
         submitAdminPassword.disabled = true;
+        adminPasswordFields.disabled = true;
+        get("closeAdminPassword").disabled = true;
+        get("cancelAdminPassword").disabled = true;
         renderUsers();
 
         try {
@@ -1766,9 +1827,21 @@ function positionPasswordMenu() {
             );
         } catch (error) {
             console.error("Kunne ikke ændre adgangskode:", error);
-            setText("adminPasswordAvailability", `${errorText(error)} Prøv igen.`);
+            if (isReset) {
+                adminPasswordUncertain = true;
+                adminPasswordAvailability.textContent =
+                    "Nulstillingen kunne ikke bekræftes. Adgangskoden kan allerede " +
+                    "være ændret, selvom mailen ikke blev sendt. Kontrollér med " +
+                    "brugeren, før du forsøger igen.";
+            } else {
+                adminPasswordAvailability.textContent =
+                    `${errorText(error)} Kontrollér med brugeren, før du prøver igen.`;
+            }
         } finally {
             usersBusy = false;
+            adminPasswordFields.disabled = isReset;
+            get("closeAdminPassword").disabled = false;
+            get("cancelAdminPassword").disabled = false;
             renderUsers();
             if (adminPasswordDialog.open) validateAdminPassword();
         }
@@ -1777,6 +1850,7 @@ function positionPasswordMenu() {
     userSearch.addEventListener("input", renderUsers);
     reloadUsers.addEventListener("click", loadUsers);
 
+    // Skifter mellem administration af lokaler og brugere.
     function changeAdminView(view) {
         closeAdminPasswordMenus();
         const showRooms = view === "rooms";

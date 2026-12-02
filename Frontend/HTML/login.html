@@ -7,6 +7,7 @@
     <title>Merc Booking – Log ind</title>
 
     <script src="../JavaScript/theme.js"></script>
+    <script src="../JavaScript/apiConfig.js"></script>
     <link rel="stylesheet" href="../CSS/loader.css">
     <script src="../JavaScript/loader.js" defer></script>
 
@@ -38,6 +39,7 @@
         <h1>Log ind</h1>
         <p>Log ind på din Merc Booking-konto.</p>
 
+        <!-- Login behandles af login.js, som viser fejl ved formularen. -->
         <form id="loginForm" class="account-form" method="post">
             <div class="form-field">
                 <label for="username">Brugernavn</label>
@@ -72,6 +74,7 @@
         <div class="account-divider"><span>eller</span></div>
         <a class="button button-secondary account-alternative" href="signup.html">Opret konto</a>
     </main>
+    <!-- Loaderen vises, mens loginforsøget behandles. -->
     <div id="loginLoading" class="loader-overlay"></div>
 </body>
 </html>

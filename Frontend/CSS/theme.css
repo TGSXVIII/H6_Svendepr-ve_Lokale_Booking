@@ -1,3 +1,4 @@
+/* Temavariabler: lyst tema som standard og særskilte farver til mørkt tema. */
 :root {
     color-scheme: light;
 }
@@ -39,6 +40,10 @@
 [data-theme="dark"] body {
     background-color: var(--theme-background);
     color: var(--theme-text);
+}
+
+[data-theme="dark"] .menu-toggle span {
+    background-color: var(--theme-text);
 }
 
 /* Hvide kort og paneler */
@@ -99,7 +104,6 @@
 
 /* Sekundær tekst */
 [data-theme="dark"] :is(
-    .demo-notice,
     .room-status,
     .floor-help,
     .profile-intro,

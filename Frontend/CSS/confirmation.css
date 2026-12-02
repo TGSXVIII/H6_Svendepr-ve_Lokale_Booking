@@ -1,3 +1,4 @@
+/* Fælles dialog til bekræftelse af brugerens handlinger. */
 .confirmation-dialog {
     width: min(480px, calc(100% - 32px));
     max-height: calc(100dvh - 32px);
@@ -32,6 +33,7 @@
     overflow-wrap: anywhere;
 }
 
+/* Placering af dialogens bekræft- og fortrydknapper. */
 .confirmation-actions {
     display: flex;
     flex-wrap: wrap;

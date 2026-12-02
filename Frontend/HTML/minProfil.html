@@ -7,6 +7,7 @@
     <title>Merc Booking – Min profil</title>
 
     <script src="../JavaScript/theme.js"></script>
+    <script src="../JavaScript/apiConfig.js"></script>
     <link rel="stylesheet" href="../CSS/loader.css">
     <script src="../JavaScript/loader.js" defer></script>
 
@@ -23,6 +24,7 @@
 </head>
 
 <body class="profile-page">
+    <!-- Den fælles menu indsættes af script.js. -->
     <div id="sharedNavigation"></div>
 
     <main class="profile-panel">
@@ -42,6 +44,7 @@
         <div id="profileLoading"></div>
         <p id="profileMessage" role="status"></p>
 
+        <!-- Profiloplysningerne udfyldes, når brugeren er hentet. -->
         <section id="profileContent" hidden aria-labelledby="profileName">
             <div class="profile-summary">
                 <div
@@ -103,6 +106,7 @@
         </button>
     </main>
 
+    <!-- Dialog med separate formularer til profil og adgangskode. -->
     <dialog
         id="profileEditor"
         class="profile-dialog"
@@ -158,6 +162,7 @@
             </div>
         </form>
 
+        <!-- Adgangskoden ændres uafhængigt af profiloplysningerne. -->
         <form id="profilePasswordForm" class="profile-password-section">
             <h3>Skift adgangskode</h3>
 

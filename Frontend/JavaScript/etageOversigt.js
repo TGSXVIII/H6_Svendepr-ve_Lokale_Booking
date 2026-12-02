@@ -1,6 +1,8 @@
 (() => {
-    const apiUrl = "http://localhost:5265/api";
+    // Alle endpoint-kald på etageoversigten går gennem denne lokale backend-adresse.
+    const apiUrl = API_BASE_URL;
 
+    // Elementer til plantegningen og dialogerne for kort og lokaleoplysninger.
     const floorButtons = document.querySelectorAll("[data-floor]");
     const floorViewer = document.getElementById("floorViewer");
 
@@ -28,7 +30,8 @@
     ];
 
     // Placering i procent af hele plantegningen.
-    // Flere lokaler og etager kan tilføjes her senere.
+    // Kortmatchningen er statisk pr. etage: roomNumber skal matche nummeret i backendens Rooms-tab.
+    // Flere lokaler og etager kan tilføjes her, når der findes nye plantegningsbilleder og backendregistreringer.
     const floorRooms = {
         1: [
             {
@@ -90,16 +93,19 @@
     let roomTrigger = null;
     let roomRequestVersion = 0;
 
+    // Stopper overvågningen af den tidligere plantegnings størrelse.
     function clearMapObserver() {
         resizeObserver?.disconnect();
         resizeObserver = null;
         resizeCurrentMap = null;
     }
 
+    // Kontrollerer, om svaret hører til det aktuelle login.
     function sessionMatches(token) {
         return sessionStorage.getItem("mercBookingToken") === token;
     }
 
+    // Fælles API-hjælper for kortdialogen; kontrollerer login, svarstatus og ændret session.
     async function fetchJson(path, token) {
         if (!sessionMatches(token)) {
             throw new Error("Dit login er ændret. Luk dialogen, og prøv igen.");
@@ -135,6 +141,7 @@
         return data;
     }
 
+    // Tilføjer en navngivet oplysning til lokaledialogen.
     function addDetail(label, value) {
         const wrapper = document.createElement("div");
         const term = document.createElement("dt");
@@ -147,10 +154,12 @@
         roomDetails.append(wrapper);
     }
 
+    // Afgør, om et lokalesvar stadig hører til den åbne dialog.
     function roomRequestIsCurrent(version) {
         return version === roomRequestVersion && roomDialog.open;
     }
 
+    // Viser en fejl i lokaledialogen og tilbyder login ved behov.
     function showRoomError(error) {
         roomContent.hidden = true;
         roomMessage.textContent = error instanceof TypeError
@@ -160,6 +169,7 @@
         roomLogin.hidden = hasActiveLogin();
     }
 
+    // Åbner et lokale fra kortet og henter dets oplysninger og udstyr.
     async function openRoom(mapping, level, trigger) {
         const version = ++roomRequestVersion;
 
@@ -188,6 +198,7 @@
         const token = sessionStorage.getItem("mercBookingToken");
 
         try {
+            // GET /api/rooms/getActive: henter aktive lokaler, så kortnummeret kan matche lokalets ID.
             const rooms = await fetchJson("/rooms/getActive", token);
 
             if (!roomRequestIsCurrent(version)) return;
@@ -238,6 +249,7 @@
             roomEquipment.textContent = "Henter udstyr...";
 
             try {
+                // GET /api/Equipment/getByRoomId/{id}: henter det udstyr, der er registreret på det valgte lokale.
                 const equipment = await fetchJson(
                     `/Equipment/getByRoomId/${encodeURIComponent(room.id)}`,
                     token
@@ -284,6 +296,7 @@
         }
     }
 
+    // Flytter den eksisterende plantegning ind i en større dialog.
     function expandFloor() {
         if (expandedDialog.open || !floorLoaded) return;
 
@@ -302,6 +315,7 @@
         resizeCurrentMap?.();
     }
 
+    // Opretter knappen, der åbner plantegningen i stor visning.
     function createExpandButton() {
         const button = document.createElement("button");
 
@@ -338,6 +352,7 @@
         return button;
     }
 
+    // Opbygger plantegningen med klikbare områder og størrelsestilpasning.
     function createInteractiveMap(image, level) {
         clearMapObserver();
 
@@ -384,6 +399,7 @@
 
         floorViewer.replaceChildren(map, createExpandButton());
 
+        // Tilpasser kortets størrelse uden at ændre billedets proportioner.
         function resizeMap() {
             const width = floorViewer.clientWidth;
             const height = floorViewer.clientHeight;
@@ -414,6 +430,7 @@
         resizeMap();
     }
 
+    // Indlæser den valgte etages plantegning og afbryder den forrige visning.
     function showFloor(level) {
         if (!Number.isInteger(level) || level < 1 || level > 6) {
             return;
@@ -463,6 +480,7 @@
         image.alt =
             `Plantegning med lokaler på ${floorName.toLowerCase()}`;
 
+        // Fjerner hændelser og afslutter loaderen for denne indlæsning.
         function dispose() {
             image.removeEventListener("load", handleLoad);
             image.removeEventListener("error", handleError);
@@ -472,6 +490,7 @@
         const load = { dispose };
         currentLoad = load;
 
+        // Afslutter indlæsningen og viser resultatet.
         function finish() {
             dispose();
             currentLoad = null;
@@ -479,6 +498,7 @@
             floorViewer.setAttribute("aria-busy", "false");
         }
 
+        // Viser den interaktive plantegning, når billedet er indlæst.
         function handleLoad() {
             if (currentLoad !== load) return;
 
@@ -488,6 +508,7 @@
             createInteractiveMap(image, level);
         }
 
+        // Viser en genforsøgsbesked, hvis plantegningen ikke kunne hentes.
         function handleError() {
             if (currentLoad !== load) return;
 

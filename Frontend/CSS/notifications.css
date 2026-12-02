@@ -1,3 +1,4 @@
+/* Fælles besked, som JavaScript kan vise oven på siden. */
 .site-notification {
     position: fixed;
     top: 16px;

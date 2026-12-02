@@ -7,6 +7,7 @@
     <title>Merc Booking – Lokaleoversigt</title>
     
     <script src="../JavaScript/theme.js"></script>
+    <script src="../JavaScript/apiConfig.js"></script>
     
     <link rel="stylesheet" href="../CSS/loader.css">
     <link rel="stylesheet" href="../CSS/notifications.css">
@@ -24,6 +25,7 @@
 </head>
 
 <body class="rooms-page">
+    <!-- Den fælles menu indsættes af script.js. -->
     <div id="sharedNavigation"></div>
     <main class="rooms-panel">
         <a href="dashboard.html" aria-label="Til forsiden">
@@ -37,6 +39,7 @@
         <h1>Find og book et lokale</h1>
         <p>Vælg et tidspunkt og find et lokale, der passer til dit behov.</p>
 
+        <!-- Søgekriterier til ledighed, kapacitet, etage, type og udstyr. -->
         <form id="roomSearchForm" class="room-filters">
             <div class="form-field">
                 <label for="bookingDate">Dato</label>
@@ -87,6 +90,7 @@
                 </select>
             </div>
 
+            <!-- JavaScript erstatter eksemplerne med udstyrstyper fra backend. -->
             <fieldset class="equipment-filter">
                 <legend>Udstyr</legend>
                 <label><input type="checkbox" name="equipment" value="Projektor">Projektor</label>
@@ -98,10 +102,12 @@
                 <a class="button" href="etageOversigt.html">Se etager og lokalernes placering</a>
             </div>
         </form>
+        <!-- Søgeresultater og status udfyldes af lokaleoversigt.js. -->
         <div id="roomsLoading"></div>
         <p id="searchMessage" role="status"></p>
         <div class="rooms-grid scrollable-list" id="roomsGrid" tabindex="0" role="region" aria-label="Lokaler"></div>
     </main>
+    <!-- Den samme dialog bruges til booking og tilmelding til venteliste. -->
     <dialog id="bookingDialog" class="confirmation-dialog booking-dialog" aria-labelledby="bookingTitle">
         <button id="closeBooking" class="menu-close booking-close" type="button" aria-label="Luk booking">&times;</button>
         <h2 id="bookingTitle">Book lokale</h2>

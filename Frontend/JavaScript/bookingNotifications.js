@@ -1,5 +1,7 @@
 (() => {
-    const apiUrl = "http://localhost:5265/api";
+    // Overvågningens API-adresse og interval samt tilstand for den aktive kontrol.
+    // API'et bruges kun til at sammenligne elevens egne bookinger og anmodninger.
+    const apiUrl = API_BASE_URL;
     const interval = 15000;
 
     let running = false;
@@ -18,11 +20,13 @@
         "1": "cancelled"
     };
 
+    // Oversætter status fra tal eller tekst til en fælles tekstværdi.
     function normalizeStatus(value, mapping) {
         const text = String(value).toLowerCase();
         return mapping[text] ?? text;
     }
 
+    // Henter JSON med login-token og mulighed for at afbryde forespørgslen.
     async function getJson(path, token, signal) {
         const response = await fetch(`${apiUrl}/${path}`, {
             headers: {
@@ -39,6 +43,7 @@
         return response.json();
     }
 
+    // Læser den senest gemte statushistorik for brugeren.
     function readSnapshot(key) {
         const saved = sessionStorage.getItem(key);
 
@@ -56,6 +61,7 @@
         }
     }
 
+    // Danner en besked om en relevant ændring i bookingens status.
     function describeChange(item) {
         const date = new Date(item.start);
 
@@ -88,9 +94,9 @@
         return null;
     }
 
+    // Sammenligner elevens aktuelle bookinger med den gemte statushistorik.
     async function checkChanges() {
         if (
-            running ||
             document.hidden ||
             document.querySelector("dialog[open]") ||
             !window.MercNotifications
@@ -101,8 +107,6 @@
         const token = sessionStorage.getItem("mercBookingToken");
         if (!token) return;
 
-        running = true;
-
         const controller = new AbortController();
         const timeout = window.setTimeout(
             () => controller.abort(),
@@ -110,6 +114,7 @@
         );
 
         try {
+            // GET /api/users/CurrentUser: fastlægger brugeren og begrænser polling til elever.
             const user = await getJson(
                 "users/CurrentUser",
                 token,
@@ -128,11 +133,13 @@
             }
 
             const [requests, bookings] = await Promise.all([
+                // GET /api/BookingRequests/getCurrentUserRequests: elevens bookinganmodninger.
                 getJson(
                     "BookingRequests/getCurrentUserRequests",
                     token,
                     controller.signal
                 ),
+                // GET /api/bookings/CurrentUserBookings: elevens godkendte og annullerede bookinger.
                 getJson(
                     "bookings/CurrentUserBookings",
                     token,
@@ -216,7 +223,7 @@
             );
 
             if (changedItems.length > 0) {
-                // Opdater også listen, hvis eleven er på Mine bookinger.
+                // Sender den fælles bookinghændelse, så Mine bookinger kan genindlæse ændrede statusser.
                 document.dispatchEvent(new Event("bookings:changed"));
             }
         } catch (error) {
@@ -224,16 +231,23 @@
             console.warn("Kunne ikke kontrollere bookingstatus:", error);
         } finally {
             window.clearTimeout(timeout);
-            running = false;
         }
     }
 
+    // Planlægger næste kontrol uden at starte flere overvågningsforløb.
     async function poll() {
         window.clearTimeout(timer);
 
-        await checkChanges();
+        if (running) return;
 
-        timer = window.setTimeout(poll, interval);
+        running = true;
+
+        try {
+            await checkChanges();
+        } finally {
+            running = false;
+            timer = window.setTimeout(poll, interval);
+        }
     }
 
     document.addEventListener("visibilitychange", () => {

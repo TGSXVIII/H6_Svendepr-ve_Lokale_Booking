@@ -1,4 +1,5 @@
 (() => {
+    // Holder styr på samtidige indlæsninger i hvert visningsområde.
     const activeLoaders = new WeakMap();
 
     // Stien beregnes ud fra loader.js.
@@ -7,6 +8,7 @@
         document.currentScript.src
     ).href;
 
+    // Starter en loader og returnerer en funktion, der afslutter netop dette kald.
     function start(target, text = "Henter oplysninger...") {
         const host = typeof target === "string"
             ? document.querySelector(target)

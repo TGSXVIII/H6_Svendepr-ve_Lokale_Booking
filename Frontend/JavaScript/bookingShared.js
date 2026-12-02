@@ -1,10 +1,12 @@
 // Fælles hjælpefunktioner til bookinger og bookinganmodninger.
 const MercBooking = (() => {
+    // Fjerner det aktuelle login og sender brugeren til login-siden.
     function redirectToLogin() {
         clearLogin();
         window.location.replace("login.html");
     }
 
+    // Viser en dato og tid i dansk format og dansk tidszone.
     function formatDateTime(value) {
         const date = new Date(value);
 
@@ -22,6 +24,7 @@ const MercBooking = (() => {
         });
     }
 
+    // Tilføjer en navngivet oplysning til en bookings detaljer.
     function addDetail(parent, label, value) {
         const row = document.createElement("div");
         const term = document.createElement("dt");

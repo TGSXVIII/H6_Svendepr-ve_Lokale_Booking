@@ -1,6 +1,7 @@
 (() => {
-    const apiUrl = "http://localhost:5265/api";
+    const apiUrl = API_BASE_URL;
 
+    // Elementer til ventelistens tilmeldinger, tilbud og bekræftelsesdialog.
     const content = document.getElementById("waitlistContent");
     const toolbar = document.getElementById("waitlistToolbar");
     const message = document.getElementById("waitlistMessage");
@@ -46,11 +47,13 @@
 
     const token = sessionStorage.getItem("mercBookingToken");
 
+    // Viser eller skjuler ventelistens indhold og knapper.
     function setContentVisible(visible) {
         content.hidden = !visible;
         toolbar.hidden = !visible;
     }
 
+    // Kontrollerer, at siden stadig bruger det oprindelige login.
     function sessionIsCurrent() {
         return (
             token &&
@@ -58,6 +61,7 @@
         );
     }
 
+    // Skjuler siden og sender brugeren til login.
     function redirectToLogin() {
         setContentVisible(false);
 
@@ -68,6 +72,7 @@
         window.location.replace("login.html");
     }
 
+    // Oversætter status fra API'ets tal eller tekst til en kendt værdi.
     function normalizeStatus(value, values) {
         if (typeof value === "number") {
             return values[value] ?? "unknown";
@@ -88,20 +93,24 @@
         return "unknown";
     }
 
+    // Finder den normaliserede status for en ventelistetilmelding.
     function entryStatus(entry) {
         return normalizeStatus(entry.status, entryStatuses);
     }
 
+    // Finder den normaliserede status for et ventelistetilbud.
     function offerStatus(offer) {
         return normalizeStatus(offer.status, offerStatuses);
     }
 
+    // Sammenligner ID'er, uanset om de er modtaget som tal eller tekst.
     function sameId(first, second) {
         return first != null &&
             second != null &&
             String(first) === String(second);
     }
 
+    // Formaterer et tidspunkt til visning på dansk.
     function formatDate(value) {
         const date = new Date(value);
 
@@ -115,6 +124,8 @@
         });
     }
 
+    // Kalder venteliste-API'et og håndterer ændret login og adgangsfejl.
+    // De enkelte kald dækker oprettelse, hentning og opdatering af ventelister eller tilbud.
     async function request(path, method = "GET") {
         if (!sessionIsCurrent()) {
             setContentVisible(false);
@@ -153,6 +164,7 @@
         return method === "GET" ? response.json() : null;
     }
 
+    // Låser eller åbner handlinger, mens siden arbejder.
     function setBusy(value) {
         busy = value;
 
@@ -168,6 +180,7 @@
             });
     }
 
+    // Tilføjer en navngivet oplysning til et ventelistekort.
     function addDetail(list, label, value) {
         const wrapper = document.createElement("div");
         const term = document.createElement("dt");
@@ -180,6 +193,7 @@
         list.append(wrapper);
     }
 
+    // Opretter den fælles ramme for et tilbud eller en tilmelding.
     function createCard(roomName, status, label) {
         const card = document.createElement("article");
         card.className = "waitlist-card";
@@ -200,6 +214,7 @@
         return { card, details };
     }
 
+    // Opretter en handlingsknap, der følger sidens optaget-tilstand.
     function createButton(text, className, onClick) {
         const button = document.createElement("button");
         button.type = "button";
@@ -210,6 +225,7 @@
         return button;
     }
 
+    // Viser en bekræftelse og returnerer brugerens valg.
     function askConfirmation(title, text, buttonText, danger = false) {
         if (confirmDialog.open) {
             return Promise.resolve(false);
@@ -239,6 +255,7 @@
     }
 
     // Dette er et overblik, ikke en køplacering fra backend.
+    // Tæller tidligere afventende tilmeldinger med overlappende tidsrum.
     function earlierOverlappingEntries(entry) {
         const start = new Date(entry.requestedStart).getTime();
         const end = new Date(entry.requestedEnd).getTime();
@@ -269,6 +286,7 @@
         }).length;
     }
 
+    // Viser brugerens egne tilmeldinger og eventuelt deres historik.
     function renderEntries() {
         entriesContainer.replaceChildren();
 
@@ -318,6 +336,7 @@
         }
     }
 
+    // Viser afventende tilbud, der hører til brugerens tilmeldinger.
     function renderOffers() {
         offersContainer.replaceChildren();
 
@@ -377,6 +396,7 @@
         }
     }
 
+    // Henter tilmeldinger og brugerens tilbud, før de vises.
     async function fetchLists() {
         const [newEntries, newOffers] = await Promise.all([
             request("/WaitlistEntries/getAll"),
@@ -398,6 +418,7 @@
         renderOffers();
     }
 
+    // Kontrollerer brugerens adgang og indlæser ventelisten.
     async function loadPage() {
         if (busy) return;
 
@@ -452,6 +473,7 @@
         }
     }
 
+    // Sender en ventelistehandling og genindlæser den aktuelle status.
     async function performAction(path, successText) {
         if (busy) return;
 
@@ -486,6 +508,7 @@
         }
     }
 
+    // Bekræfter og annullerer en tilmelding til ventelisten.
     async function cancelEntry(entry) {
         if (busy) return;
 
@@ -504,6 +527,7 @@
         );
     }
 
+    // Bekræfter og sender brugerens svar på et tilbud.
     async function answerOffer(offer, accept) {
         if (busy) return;
 

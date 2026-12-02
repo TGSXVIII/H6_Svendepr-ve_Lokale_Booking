@@ -7,6 +7,7 @@
     <title>Merc Booking – Venteliste</title>
 
     <script src="../JavaScript/theme.js"></script>
+    <script src="../JavaScript/apiConfig.js"></script>
 
     <link rel="stylesheet" href="../CSS/shared.css">
     <link rel="stylesheet" href="../CSS/theme.css">
@@ -23,6 +24,7 @@
 </head>
 
 <body class="waitlist-page">
+    <!-- Den fælles menu indsættes af script.js. -->
     <div id="sharedNavigation"></div>
 
     <main class="waitlist-panel">
@@ -62,6 +64,7 @@
             Prøv igen
         </button>
 
+        <!-- JavaScript udfylder brugerens tilbud og tilmeldinger. -->
         <div id="waitlistContent" hidden>
             <section aria-labelledby="offersTitle">
                 <h2 id="offersTitle">Tilbud om et lokale</h2>
@@ -87,6 +90,7 @@
         </div>
     </main>
 
+    <!-- Bekræftelse bruges til at besvare tilbud eller forlade ventelisten. -->
     <dialog
         id="waitlistConfirm"
         class="waitlist-confirm"

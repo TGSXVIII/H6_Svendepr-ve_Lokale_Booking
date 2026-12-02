@@ -1,13 +1,18 @@
 (() => {
     const { redirectToLogin, formatDateTime, addDetail } = MercBooking;
 
+    // Visning og tilstand for anmodninger, der kan behandles.
     const approvalsList = document.getElementById("approvalsList");
     const approvalsMessage = document.getElementById("approvalsMessage");
 
     let canReview = false;
     let approvalsLoading = false;
+    // Forhindrer, at den samme anmodning behandles mere end én gang samtidigt.
+    // Sættet er en frontend-beskyttelse; backendadministration skal stadig valideres server-side.
     const reviewsInProgress = new Set();
 
+    // Bekræfter og sender en godkendelse eller afvisning til serveren.
+    // Statusværdierne er 0 = godkendt og 2 = afvist; backendens Pending er 1.
     async function reviewRequest(
         request,
         status,
@@ -53,6 +58,7 @@
             return;
         }
 
+        // Kontroller igen efter bekræftelsesdialogen, da en anden handling kan være startet under tiden.
         if (reviewsInProgress.has(request.id)) {
             return;
         }
@@ -65,8 +71,9 @@
         actionMessage.textContent = "Gemmer beslutningen...";
 
         try {
+            // PUT /api/BookingRequests/review/{id}: godkender eller afviser den valgte anmodning.
             const response = await fetch(
-                "http://localhost:5265/api/BookingRequests/review/" +
+                `${API_BASE_URL}/BookingRequests/review/` +
                 encodeURIComponent(request.id),
                 {
                     method: "PUT",
@@ -112,7 +119,7 @@
                 ? "Anmodningen er godkendt."
                 : "Anmodningen er afvist.";
 
-            // Fortæl "Mine bookinger", at listen skal opdateres.
+            // Fortæl "Mine bookinger", at listen skal opdateres i den samme side.
             document.dispatchEvent(new CustomEvent("bookings:changed"));
         } catch (error) {
             if (sessionStorage.getItem("mercBookingToken") !== token) {
@@ -131,6 +138,7 @@
         }
     }
 
+    // Opretter et kort med anmodningens oplysninger og handlingsknapper.
     function renderRequest(request) {
         const card = document.createElement("article");
         card.className = "room-card booking-card";
@@ -189,6 +197,7 @@
         approvalsList.append(card);
     }
 
+    // Henter og viser de anmodninger, der stadig afventer behandling.
     async function loadApprovals() {
         if (!canReview || approvalsLoading || reviewsInProgress.size > 0) {
             return;
@@ -211,8 +220,9 @@
         );
 
         try {
+            // GET /api/BookingRequests/getPendingRequests: henter kun afventende anmodninger for lærer/admin.
             const response = await fetch(
-                "http://localhost:5265/api/BookingRequests/getPendingRequests",
+                `${API_BASE_URL}/BookingRequests/getPendingRequests`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
 
@@ -246,6 +256,7 @@
             const pendingRequests = requests
                 .filter(request => {
                     const status = String(request.status).toLowerCase();
+                    // 1 og "pending" dækker både numeriske og tekstbaserede status-svar.
                     return status === "1" || status === "pending";
                 })
                 .sort(

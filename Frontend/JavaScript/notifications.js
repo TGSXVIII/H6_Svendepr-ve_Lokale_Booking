@@ -1,8 +1,10 @@
 (() => {
+    // Elementer og timer til den fælles besked, som vises på siden.
     let container;
     let message;
     let timer;
 
+    // Opretter beskedens elementer første gang, de skal bruges.
     function initialize() {
         if (container) return;
 
@@ -27,6 +29,7 @@
         document.body.append(container);
     }
 
+    // Skjuler beskeden og genskaber eventuelt tastaturfokus.
     function hide() {
         window.clearTimeout(timer);
 
@@ -45,6 +48,7 @@
 
     let previousFocus = null;
 
+    // Viser en besked med valgt type og eventuel automatisk lukning.
     function show(text, { type = "success", duration = 6000 } = {}) {
         initialize();
         window.clearTimeout(timer);

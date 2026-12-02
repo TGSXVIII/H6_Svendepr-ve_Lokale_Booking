@@ -2,6 +2,7 @@
 (() => {
     const { redirectToLogin } = MercBooking;
 
+    // Faner, paneler og filtre til bookingoversigten.
     const bookingViews = document.getElementById("bookingViews");
     const showMyBookings = document.getElementById("showMyBookings");
     const showApprovals = document.getElementById("showApprovals");
@@ -12,6 +13,7 @@
 
     let canReview = false;
 
+    // Skifter mellem egne bookinger og anmodninger, hvis rollen tillader det.
     function changeView(showApprovalView) {
         if (showApprovalView && !canReview) {
             return;
@@ -28,9 +30,11 @@
 
     showApprovals.addEventListener("click", () => {
         changeView(true);
+        // bookingAnmodninger.js leverer listen gennem dette fælles vindueobjekt.
         MercApprovals.load();
     });
 
+    // Henter brugerrollen og tilpasser faner og statusfiltre.
     async function init() {
         if (!hasActiveLogin()) {
             redirectToLogin();
@@ -40,8 +44,9 @@
         const token = sessionStorage.getItem("mercBookingToken");
 
         try {
+            // GET /api/users/CurrentUser: kontrollerer rolle, faner og statusfiltre.
             const response = await fetch(
-                "http://localhost:5265/api/users/CurrentUser",
+                `${API_BASE_URL}/users/CurrentUser`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
 
@@ -70,6 +75,7 @@
 
             canReview = ["Teacher", "Admin"].includes(user.role);
 
+            // Giver bookinganmodnings-modulet adgang til at vise og hente data.
             MercApprovals.setAccess(canReview);
 
             // Elever ser ingen faner.
