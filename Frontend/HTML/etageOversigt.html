@@ -7,6 +7,7 @@
     <title>Merc Booking – Etageoversigt</title>
 
     <script src="../JavaScript/theme.js"></script>
+    <script src="../JavaScript/apiConfig.js"></script>
 
     <link rel="stylesheet" href="../CSS/shared.css">
     <link rel="stylesheet" href="../CSS/etageOversigt.css">
@@ -23,9 +24,11 @@
 </head>
 
 <body class="floor-page">
+    <!-- Den fælles menu indsættes af script.js. -->
     <div id="sharedNavigation"></div>
 
     <main class="floor-panel">
+        <!-- Valg af etage samt genveje til booking og PDF-oversigten. -->
         <aside class="floor-sidebar" aria-label="Vælg etage">
             <a href="dashboard.html" aria-label="Til forsiden">
                 <img
@@ -93,6 +96,7 @@
             </p>
         </aside>
 
+        <!-- JavaScript indsætter den valgte plantegning og dens klikområder. -->
         <div class="floor-display">
             <div id="floorLoading"></div>
 

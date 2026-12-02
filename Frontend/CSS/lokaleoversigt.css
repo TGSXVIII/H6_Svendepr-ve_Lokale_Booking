@@ -1,3 +1,4 @@
+/* Sidebaggrund og panel for lokale- og bookingoversigten. */
 .rooms-page {
     min-height: 100vh;
     min-height: 100svh;
@@ -32,6 +33,7 @@
     margin: 0 0 12px;
 }
 
+/* Søgefelter og udstyrsfilter på lokaleoversigten. */
 .room-filters {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -64,6 +66,7 @@
     cursor: pointer;
 }
 
+/* Gitter og kort til de lokaler, der vises i søgeresultatet. */
 .rooms-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -74,6 +77,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-width: 0;
 
     padding: 24px;
     border: 1px solid #dedee8;
@@ -84,6 +88,7 @@
 .room-card h2,
 .room-card p {
     margin: 0;
+    overflow-wrap: anywhere;
 }
 
 .room-card h2 {
@@ -129,17 +134,20 @@
     text-align: center;
 }
 
-.equipment-note {
-    margin: 10px 0 0;
-    font-size: 0.85rem;
-    line-height: 1.4;
-}
-
 .character-counter {
     margin: 6px 0 0;
     text-align: right;
     font-size: 0.85rem;
     color: #555;
+}
+
+/* Indhold og luk-knap i booking- og ventelistedialogen. */
+dialog.booking-dialog .booking-close {
+    color: var(--brand-blue);
+}
+
+[data-theme="dark"] dialog.booking-dialog .booking-close {
+    color: var(--theme-text);
 }
 
 dialog.booking-dialog h2 {
@@ -275,6 +283,7 @@ dialog.booking-dialog #bookingMessage:empty {
     color: var(--theme-muted);
 }
 
+/* Færre kolonner og tilpasset layout på mindre skærme. */
 @media (max-width: 900px) {
     .room-filters,
     .rooms-grid {

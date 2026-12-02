@@ -1,3 +1,4 @@
+// Tilslutter menuens knapper og indlæser brugerens rolle og navn.
 function initializeNavigation() {
     const menuToggle = document.getElementById("menuToggle");
     const menuClose = document.getElementById("menuClose");
@@ -41,6 +42,7 @@ function initializeNavigation() {
     const navigationStatus = document.getElementById("navigationStatus");
     const roleItems = document.querySelectorAll("[data-roles]");
 
+    // Viser de menupunkter, der passer til brugerens login og rolle.
     function updateNavigation(user) {
         const loggedIn = user !== null;
 
@@ -65,6 +67,7 @@ function initializeNavigation() {
         }
     }
 
+    // Henter den aktuelle bruger og opdaterer navigationen.
     async function loadNavigation() {
         if (navigationStatus) {
             navigationStatus.textContent = "";
@@ -91,8 +94,9 @@ function initializeNavigation() {
         const token = sessionStorage.getItem("mercBookingToken");
 
         try {
+            // GET /api/users/CurrentUser: styrer navigationens login- og rollegui.
             const response = await fetch(
-                "http://localhost:5265/api/users/CurrentUser",
+                `${API_BASE_URL}/users/CurrentUser`,
                 {
                     headers: {
                         Authorization: `Bearer ${token}`
@@ -155,6 +159,7 @@ function initializeNavigation() {
     loadNavigation();
 }
 
+// Indsætter den fælles navigation og markerer den aktuelle side.
 async function insertNavigation() {
     const container = document.getElementById("sharedNavigation");
 

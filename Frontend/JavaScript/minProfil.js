@@ -1,7 +1,8 @@
 (() => {
     const get = id => document.getElementById(id);
-    const apiUrl = "http://localhost:5265/api/users";
+    const apiUrl = `${API_BASE_URL}/users`;
 
+    // Elementer til profilvisningen og formularerne for brugeroplysninger og kode.
     const content = get("profileContent");
     const message = get("profileMessage");
     const retry = get("retryProfile");
@@ -32,15 +33,18 @@
     let loading = false;
     let saving = false;
 
+    // Fjerner login og sender brugeren til login-siden.
     function redirectToLogin() {
         clearLogin();
         window.location.replace("login.html");
     }
 
+    // Kontrollerer, at svaret stadig tilhører det aktuelle login.
     function sessionMatches(token) {
         return sessionStorage.getItem("mercBookingToken") === token;
     }
 
+    // Sikrer, at den indlæste profil tilhører den aktuelle session.
     function requireProfileSession() {
         if (!hasActiveLogin()) {
             redirectToLogin();
@@ -52,6 +56,8 @@
         }
     }
 
+    // Sender en profilforespørgsel og håndterer login- og serverfejl.
+    // Endpointet bestemmer, om brugeren henter data eller ændrer profil eller adgangskode.
     async function request(path, token, method = "GET", body) {
         const headers = {
             Authorization: `Bearer ${token}`
@@ -124,12 +130,14 @@
         return data;
     }
 
+    // Giver en læsbar besked ved forbindelsesfejl eller andre fejl.
     function errorText(error) {
         return error instanceof TypeError
             ? "Forbindelsen blev afbrudt. Ændringen kunne ikke bekræftes."
             : error.message;
     }
 
+    // Viser den indlæste brugers profiloplysninger.
     function renderProfile() {
         const roleLabel = roleLabels[currentUser.role];
 
@@ -147,6 +155,7 @@
             .toLocaleUpperCase("da-DK");
     }
 
+    // Opdaterer brugerens navn i navigationen efter en profilændring.
     function updateHeaderName() {
         const header = get("headerUsername");
 
@@ -155,6 +164,7 @@
         }
     }
 
+    // Henter og kontrollerer profilen for den indloggede bruger.
     async function loadProfile() {
         if (loading || saving) return;
 
@@ -219,6 +229,7 @@
         }
     }
 
+    // Kontrollerer kravene til den nye adgangskode og gentagelsen.
     function validatePasswords() {
         const password = newPassword.value;
 
@@ -266,6 +277,7 @@
         );
     }
 
+    // Rydder adgangskodefelterne og gendanner skjult visning.
     function resetPasswordForm() {
         passwordForm.reset();
         passwordUsername.value = currentUser?.username ?? "";
@@ -278,6 +290,7 @@
         validatePasswords();
     }
 
+    // Låser eller åbner profilformularerne, mens en ændring gemmes.
     function setSaving(value) {
         saving = value;
         editor.setAttribute("aria-busy", String(value));
@@ -312,6 +325,7 @@
         editUsername.focus();
     });
 
+    // Lukker kun editoren, når der ikke gemmes en ændring.
     function closeEditor() {
         if (!saving) editor.close();
     }
@@ -352,6 +366,7 @@
         }
     });
 
+    // Gemmer ændringer i brugerens navn og e-mail.
     editForm.addEventListener("submit", async event => {
         event.preventDefault();
         if (saving) return;
@@ -414,6 +429,7 @@
         }
     });
 
+    // Sender den nuværende og den nye adgangskode til backend.
     passwordForm.addEventListener("submit", async event => {
         event.preventDefault();
         if (saving) return;

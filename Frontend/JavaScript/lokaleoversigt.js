@@ -1,7 +1,8 @@
 (() => {
-    const apiUrl = "http://localhost:5265/api";
+    const apiUrl = API_BASE_URL;
     const token = sessionStorage.getItem("mercBookingToken");
 
+    // Søgeresultater og tilstand for lokaler, ledighed og venteliste.
     let rooms = [];
     let currentUser = null;
     let currentSearch = null;
@@ -13,6 +14,7 @@
     let submitting = false;
     let searchVersion = 0;
 
+    // Formularfelter og visning til søgning efter et lokale.
     const searchForm = document.getElementById("roomSearchForm");
     const dateInput = document.getElementById("bookingDate");
     const startInput = document.getElementById("startTime");
@@ -28,6 +30,7 @@
     const roomsGrid = document.getElementById("roomsGrid");
     const searchMessage = document.getElementById("searchMessage");
 
+    // Elementer til dialogen for booking eller ventelistetilmelding.
     const bookingDialog = document.getElementById("bookingDialog");
     const bookingForm = document.getElementById("bookingForm");
     const bookingTitle = document.getElementById("bookingTitle");
@@ -50,6 +53,7 @@
         equipmentFieldset.disabled = true;
     }
 
+    // Henter udstyrstyper og hvert lokales udstyr til kort og filtre.
     async function loadEquipment() {
         equipmentLoaded = false;
         equipmentByRoom.clear();
@@ -210,6 +214,7 @@
         }
     }
 
+    // Samler de valgte udstyrstyper og deres minimumsantal.
     function selectedEquipmentRequirements() {
         if (!equipmentLoaded || !equipmentFieldset) {
             return [];
@@ -229,6 +234,7 @@
             }));
     }
 
+    // Kontrollerer, at siden stadig tilhører det oprindelige login.
     function sessionIsCurrent() {
         return (
             token &&
@@ -236,6 +242,7 @@
         );
     }
 
+    // Kræver et aktivt login, før oplysninger hentes eller ændres.
     function requireLogin() {
         if (sessionIsCurrent() && hasActiveLogin()) {
             return true;
@@ -245,10 +252,13 @@
         return false;
     }
 
+    // Afgør, om brugerens rolle kan tilmelde sig ventelisten.
     function canUseWaitlist() {
         return ["Teacher", "Admin"].includes(currentUser?.role);
     }
 
+    // Henter data eller sender handlinger med brugerens login-token.
+    // Selve metoden og endpointet afgør, om en handling er GET eller POST.
     async function apiRequest(path, body) {
         if (!requireLogin()) {
             throw new Error("Log ind igen.");
@@ -294,6 +304,7 @@
         return body === undefined ? response.json() : null;
     }
 
+    // Kontrollerer de brugeroplysninger, der bruges til rollebaserede handlinger.
     function validateUser(user) {
         if (
             !user ||
@@ -306,6 +317,7 @@
         return user;
     }
 
+    // Returnerer dagens dato i browserens lokale tidszone til datofeltet.
     function getLocalDate() {
         const now = new Date();
 
@@ -316,6 +328,7 @@
         ].join("-");
     }
 
+    // Omdanner minutter efter midnat til et klokkeslæt.
     function formatTime(minutes) {
         return (
             String(Math.floor(minutes / 60)).padStart(2, "0") +
@@ -324,6 +337,7 @@
         );
     }
 
+    // Tilpasser sluttiderne til den valgte starttid.
     function updateEndTimeOptions() {
         const previousValue = endInput.value;
 
@@ -351,6 +365,7 @@
         }
     }
 
+    // Kontrollerer, at bookingens tidsrum er gyldigt og starter i fremtiden.
     function validateTimes() {
         dateInput.min = getLocalDate();
         startInput.setCustomValidity("");
@@ -377,6 +392,7 @@
         }
     }
 
+    // Danner en læsbar titel ud fra lokalets nummer og navn.
     function getRoomTitle(room) {
         if (room.number && room.name && room.number !== room.name) {
             return `${room.number} – ${room.name}`;
@@ -385,6 +401,7 @@
         return room.number || room.name || `Lokale ${room.id}`;
     }
 
+    // Samler kendte betegnelser for samme etage under én værdi.
     function normalizeFloor(value) {
         const floor = String(value ?? "").trim().toLowerCase();
 
@@ -409,6 +426,7 @@
         return match ? String(Number(match[1])) : String(value ?? "").trim();
     }
 
+    // Omdanner en etageværdi til den tekst, brugeren ser.
     function getFloorLabel(value) {
         const floor = normalizeFloor(value);
 
@@ -421,6 +439,7 @@
             : floor || "Etage ikke angivet";
     }
 
+    // Opretter et tekstelement og indsætter det i den valgte beholder.
     function addText(parent, tag, text, className = "") {
         const element = document.createElement(tag);
         element.textContent = text;
@@ -429,6 +448,7 @@
         return element;
     }
 
+    // Udfylder etage- og lokaletypefiltre ud fra de indlæste lokaler.
     function populateFilters() {
         floorInput.replaceChildren(new Option("Alle etager", ""));
         categoryInput.replaceChildren(new Option("Alle lokaletyper", ""));
@@ -459,6 +479,7 @@
         categoryInput.disabled = categories.size === 0;
     }
 
+    // Afgør, om en ventelistetilmelding stadig afventer.
     function pendingEntry(entry) {
         return (
             entry.status === 1 ||
@@ -467,6 +488,7 @@
         );
     }
 
+    // Finder aktive tilmeldinger til lokalet med overlappende tidsrum.
     function entriesForRoom(room, search = currentSearch) {
         if (!search || !waitlistLoaded) return [];
 
@@ -478,12 +500,14 @@
         );
     }
 
+    // Kontrollerer, om brugeren allerede venter på lokalet i tidsrummet.
     function alreadyWaiting(room) {
         return entriesForRoom(room).some(entry =>
             String(entry.user?.id) === String(currentUser.id)
         );
     }
 
+    // Finder de lokaler, der opfylder den aktuelle søgnings filtre.
     function matchingRooms() {
         const roomId = currentSearch
             ? currentSearch.roomId
@@ -527,6 +551,7 @@
         });
     }
 
+    // Viser lokalekort med udstyr, ledighed og mulige handlinger.
     function renderRooms() {
         roomsGrid.replaceChildren();
 
@@ -625,6 +650,7 @@
         }
     }
 
+    // Nulstiller tidligere ledighed, når søgningen ændres.
     function invalidateSearch() {
         searchVersion++;
         currentSearch = null;
@@ -637,6 +663,7 @@
         renderRooms();
     }
 
+    // Udfylder lokalefilteret og vælger eventuelt lokalet fra etagekortet.
     function populateRoomFilter() {
         selectedRoomFilter.replaceChildren(
             new Option("Alle lokaler", "")
@@ -666,6 +693,7 @@
         selectedRoomFilter.disabled = rooms.length === 0;
     }
 
+    // Henter brugeren, aktive lokaler og udstyr, før søgningen åbnes.
     async function loadRooms() {
         searchButton.disabled = true;
         floorInput.disabled = true;
@@ -738,6 +766,7 @@
         }
     }
 
+    // Kontrollerer ledighed og venteliste for det valgte tidsrum.
     async function searchRooms() {
         if (!roomsLoaded || !requireLogin()) return;
 
@@ -845,11 +874,13 @@
         }
     }
 
+    // Opdaterer tælleren for formålsfeltets antal tegn.
     function updatePurposeCounter() {
         bookingPurposeCounter.textContent =
             `${bookingPurpose.value.length} / 300 tegn`;
     }
 
+    // Åbner en dialog med den valgte booking eller ventelistetilmelding.
     function openBooking(room, mode) {
         if (!currentSearch || !requireLogin()) return;
 
@@ -899,6 +930,7 @@
         document.body.classList.add("menu-open");
     }
 
+    // Sender booking, bookinganmodning eller ventelistetilmelding efter rolle.
     bookingForm.addEventListener("submit", async event => {
         event.preventDefault();
 

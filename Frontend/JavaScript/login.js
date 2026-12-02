@@ -1,4 +1,5 @@
 (() => {
+    // Formularens felter og beskeder bruges under loginforsøget.
     const loginForm = document.getElementById("loginForm");
     const usernameInput = document.getElementById("username");
     const passwordInput = document.getElementById("password");
@@ -7,6 +8,7 @@
 
     let submitting = false;
 
+    // Afviser et brugernavn, der kun består af mellemrum.
     function validateUsername() {
         usernameInput.setCustomValidity(
             usernameInput.value.trim().length === 0
@@ -24,6 +26,7 @@
         loginMessage.textContent = "";
     });
 
+    // Sender loginoplysningerne og gemmer tokenet ved et godkendt svar.
     loginForm.addEventListener("submit", async event => {
         event.preventDefault();
 
@@ -58,7 +61,8 @@
             );
 
             const response = await fetch(
-                "http://localhost:5265/api/auth/login",
+                // POST /api/auth/login: logger brugeren ind og returnerer en JWT.
+                `${API_BASE_URL}/auth/login`,
                 {
                     method: "POST",
                     headers: {

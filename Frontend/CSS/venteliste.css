@@ -1,3 +1,4 @@
+/* Sidebaggrund og layout til brugerens venteliste. */
 .waitlist-page {
     --waitlist-panel: #fff;
     --waitlist-card: #f8f8fc;
@@ -58,6 +59,7 @@
     line-height: 1.6;
 }
 
+/* Knapper og overskrifter for ventelistens afsnit. */
 .waitlist-toolbar,
 .waitlist-section-heading {
     display: flex;
@@ -94,6 +96,7 @@
     accent-color: var(--brand-blue);
 }
 
+/* Kort til tilbud og tilmeldinger samt deres detaljer og status. */
 .waitlist-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -184,6 +187,7 @@
     color: #ffb4ac;
 }
 
+/* Knapper til svar på tilbud og til bekræftelse af handlinger. */
 .waitlist-card-actions,
 .waitlist-confirm-actions {
     display: flex;
@@ -231,6 +235,7 @@
     cursor: not-allowed;
 }
 
+/* Dialog, der bekræfter svar og framelding. */
 .waitlist-confirm {
     width: min(520px, calc(100% - 32px));
     max-height: calc(100dvh - 32px);
@@ -275,6 +280,7 @@
     display: none;
 }
 
+/* Layout til mindre skærme. */
 @media (max-width: 600px) {
     .waitlist-page {
         padding: 100px 12px 24px;

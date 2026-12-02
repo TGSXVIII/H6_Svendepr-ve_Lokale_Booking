@@ -1,3 +1,4 @@
+/* Fælles indlæsningsindikator med logo, animation og statustekst. */
 .merc-loader {
     display: flex;
     flex-direction: column;
@@ -55,6 +56,7 @@
     filter: brightness(0) invert(1);
 }
 
+/* Animationer til indlæsningsindikatoren. */
 @keyframes merc-loader-spin {
     to {
         transform: rotate(360deg);
@@ -73,6 +75,7 @@
     }
 }
 
+/* Reducerer bevægelse for brugere, der har valgt det i systemet. */
 @media (prefers-reduced-motion: reduce) {
     .merc-loader-symbol::before,
     .merc-loader-symbol img {

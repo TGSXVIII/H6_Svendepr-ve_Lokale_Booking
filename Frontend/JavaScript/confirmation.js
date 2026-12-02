@@ -1,4 +1,5 @@
 (() => {
+    // Dialogens elementer oprettes først, når der er brug for en bekræftelse.
     let dialog;
     let titleElement;
     let messageElement;
@@ -6,6 +7,7 @@
     let confirmButton;
     let pending = false;
 
+    // Opretter den fælles bekræftelsesdialog én gang.
     function initialize() {
         if (dialog) return;
 
@@ -44,6 +46,7 @@
         document.body.append(dialog);
     }
 
+    // Åbner dialogen og returnerer, om brugeren bekræftede handlingen.
     function ask({
         title = "Bekræft handling",
         message = "",
@@ -72,11 +75,13 @@
             document.body.classList.contains("menu-open");
 
         return new Promise(resolve => {
+            // Escape behandles som en annullering.
             function handleCancel() {
                 // Escape beholder altid den eksisterende tilstand.
                 dialog.returnValue = "cancel";
             }
 
+            // Rydder op og sender resultatet tilbage til den ventende handling.
             function handleClose() {
                 const confirmed = dialog.returnValue === "confirm";
 

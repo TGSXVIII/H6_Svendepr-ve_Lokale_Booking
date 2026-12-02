@@ -7,6 +7,7 @@
     <title>Merc Booking – Administration</title>
 
     <script src="../JavaScript/theme.js"></script>
+    <script src="../JavaScript/apiConfig.js"></script>
 
     <link rel="stylesheet" href="../CSS/shared.css">
     <link rel="stylesheet" href="../CSS/administration.css">
@@ -25,6 +26,7 @@
 </head>
 
 <body class="admin-page">
+    <!-- Den fælles menu indsættes af script.js. -->
     <div id="sharedNavigation"></div>
 
     <main class="admin-panel">
@@ -271,6 +273,7 @@
                 Lokalet er aktivt
             </label>
 
+            <!-- Udstyrslisten udfyldes med typer og antal fra backend. -->
             <fieldset id="roomEquipmentFields" class="admin-equipment">
                 <legend>Udstyr i lokalet</legend>
 
@@ -336,6 +339,7 @@
         </form>
     </dialog>
 
+    <!-- Dialog til ændring af en brugers navn og e-mail. -->
     <dialog
         id="userEditor"
         class="admin-dialog"
@@ -394,6 +398,7 @@
         </form>
     </dialog>
 
+    <!-- Dialogen bruges både til at skifte adgangskode og nulstille via mail. -->
     <dialog
         id="adminPasswordDialog"
         class="admin-dialog"
@@ -479,7 +484,7 @@
                 </label>
             </fieldset>
 
-            <div class="admin-dialog-actions">
+            <p id="adminPasswordAvailability" role="alert"></p>
 
             <div class="admin-dialog-actions">
                 <button

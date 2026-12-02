@@ -18,8 +18,6 @@
     --admin-inactive-text: #555566;
     --admin-danger: #b42318;
     --admin-danger-hover: #fff0ee;
-    --admin-note-bg: #efeeff;
-    --admin-note-text: #393475;
 
     min-height: 100svh;
     padding: 110px 24px 40px;
@@ -49,8 +47,6 @@
     --admin-inactive-text: #eee;
     --admin-danger: #ffb4ac;
     --admin-danger-hover: #422b30;
-    --admin-note-bg: #353153;
-    --admin-note-text: #eeeaff;
 
     background-image:
         linear-gradient(rgb(20 22 30 / 75%), rgb(20 22 30 / 75%)),
@@ -534,15 +530,6 @@ tr.admin-own-account:not(:last-child) > td {
     accent-color: var(--brand-blue);
 }
 
-.admin-dialog .admin-danger {
-    background: #b42318;
-    color: #fff;
-}
-
-.admin-dialog .admin-danger:not(:disabled):hover {
-    background: #8c1c13;
-}
-
 /* Adgangskodedialog */
 .admin-password-user {
     display: grid;
@@ -601,17 +588,12 @@ tr.admin-own-account:not(:last-child) > td {
     color: var(--admin-danger);
 }
 
-.admin-password-note {
-    padding: 14px 16px;
-    border-radius: 12px;
-    background: var(--admin-note-bg);
-    color: var(--admin-note-text);
-    font-size: 0.9rem;
+#adminPasswordAvailability {
+    color: var(--admin-danger);
 }
 
 /* Beskeder og tilgængelighed */
 #editorMessage:empty,
-#deleteMessage:empty,
 #adminMessage:empty,
 #userEditorMessage:empty,
 #adminPasswordMatch:empty,
@@ -634,6 +616,7 @@ tr.admin-own-account:not(:last-child) > td {
     white-space: nowrap;
 }
 
+/* Udstyrsvalg og oprettelse af udstyrstyper i lokaleeditoren. */
 .admin-equipment {
     min-width: 0;
     margin: 24px 0 0;

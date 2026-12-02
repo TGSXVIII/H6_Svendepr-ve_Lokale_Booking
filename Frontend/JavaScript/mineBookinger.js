@@ -1,8 +1,9 @@
 (() => {
     const { redirectToLogin, formatDateTime, addDetail } = MercBooking;
 
-    const apiUrl = "http://localhost:5265/api/bookings";
+    const apiUrl = `${API_BASE_URL}/bookings`;
 
+    // Elementer til listen, dens filtre og genindlæsning ved fejl.
     const list = document.getElementById("bookingsList");
     const message = document.getElementById("bookingsMessage");
     const statusFilter = document.getElementById("bookingStatusFilter");
@@ -10,8 +11,11 @@
     const retryButton = document.getElementById("retryBookings");
 
     let bookings = [];
+    let loadVersion = 0;
+    let stopCurrentLoading = null;
 
     // Understøtter både enum-tal og tekst fra API'et.
+    // Oversætter status fra API'et til en nøgle og en dansk betegnelse.
     function getStatus(value) {
         switch (String(value).toLowerCase()) {
             case "0":
@@ -36,6 +40,7 @@
         }
     }
 
+    // Filtrerer, sorterer og opbygger kort for brugerens bookinger.
     function renderBookings() {
         list.replaceChildren();
 
@@ -145,14 +150,17 @@
         }
     }
 
+    // Henter bookinger og anmodninger; gamle svar må ikke overskrive nye.
     async function loadBookings() {
         if (!hasActiveLogin()) {
             redirectToLogin();
             return;
         }
 
+        const version = ++loadVersion;
         const token = sessionStorage.getItem("mercBookingToken");
 
+        stopCurrentLoading?.();
         retryButton.hidden = true;
         statusFilter.disabled = true;
         sortFilter.disabled = true;
@@ -163,6 +171,7 @@
             "#bookingsLoading",
             "Henter dine bookinger og anmodninger..."
         );
+        stopCurrentLoading = stopLoading;
 
         try {
             const headers = {
@@ -170,14 +179,19 @@
             };
 
             const [bookingResponse, requestResponse] = await Promise.all([
+                // GET /api/bookings/CurrentUserBookings: brugerens direkte bookinger.
                 fetch(`${apiUrl}/CurrentUserBookings`, { headers }),
+                // GET /api/BookingRequests/getCurrentUserRequests: brugerens ventende eller behandlede anmodninger.
                 fetch(
-                    "http://localhost:5265/api/BookingRequests/getCurrentUserRequests",
+                    `${API_BASE_URL}/BookingRequests/getCurrentUserRequests`,
                     { headers }
                 )
             ]);
 
-            if (sessionStorage.getItem("mercBookingToken") !== token) {
+            if (
+                version !== loadVersion ||
+                sessionStorage.getItem("mercBookingToken") !== token
+            ) {
                 return;
             }
 
@@ -206,7 +220,10 @@
                 requestResponse.json()
             ]);
 
-            if (sessionStorage.getItem("mercBookingToken") !== token) {
+            if (
+                version !== loadVersion ||
+                sessionStorage.getItem("mercBookingToken") !== token
+            ) {
                 return;
             }
 
@@ -256,8 +273,12 @@
             statusFilter.disabled = false;
             sortFilter.disabled = false;
             renderBookings();
+            return true;
         } catch (error) {
-            if (sessionStorage.getItem("mercBookingToken") !== token) {
+            if (
+                version !== loadVersion ||
+                sessionStorage.getItem("mercBookingToken") !== token
+            ) {
                 return;
             }
 
@@ -267,11 +288,15 @@
                 "Dine bookinger og anmodninger kunne ikke hentes. Prøv igen.";
             retryButton.hidden = false;
         } finally {
-            list.setAttribute("aria-busy", "false");
+            if (version === loadVersion) {
+                list.setAttribute("aria-busy", "false");
+                stopCurrentLoading = null;
+            }
             stopLoading();
         }
     }
 
+    // Beder om bekræftelse med oplysningerne for den valgte reservation.
     function confirmCancellation(reservation) {
         const isRequest = reservation.type === "request";
         const roomName =
@@ -300,6 +325,7 @@
         });
     }
 
+    // Annullerer en afventende bookinganmodning og opdaterer listen.
     async function cancelRequest(request, button) {
         if (!hasActiveLogin()) {
             redirectToLogin();
@@ -322,8 +348,9 @@
         button.textContent = "Annullerer...";
 
         try {
+            // PUT /api/BookingRequests/cancelRequest/{id}: annullerer elevens egen afventende anmodning.
             const response = await fetch(
-                "http://localhost:5265/api/BookingRequests/cancelRequest/" +
+                `${API_BASE_URL}/BookingRequests/cancelRequest/` +
                 encodeURIComponent(request.id),
                 {
                     method: "PUT",
@@ -363,6 +390,7 @@
         }
     }
 
+    // Annullerer en booking og henter den opdaterede liste.
     async function cancelBooking(booking, button) {
         if (!hasActiveLogin()) {
             redirectToLogin();
@@ -386,6 +414,7 @@
         button.textContent = "Annullerer...";
 
         try {
+            // PUT /api/bookings/Cancel/{id}: annullerer elevens godkendte booking.
             const response = await fetch(
                 `${apiUrl}/Cancel/${encodeURIComponent(booking.id)}`,
                 {
@@ -430,11 +459,16 @@
                 );
             }
 
-            // Behold bookingen i listen med den nye status.
-            booking.status = "cancelled";
-            renderBookings();
+            const refreshed = await loadBookings();
 
-            message.textContent = "Din booking er annulleret.";
+            if (sessionStorage.getItem("mercBookingToken") !== token) return;
+
+            if (refreshed) {
+                message.textContent = "Din booking er annulleret.";
+            } else if (!retryButton.hidden) {
+                message.textContent =
+                    "Din booking er annulleret, men listen kunne ikke opdateres. Prøv igen.";
+            }
         } catch (error) {
             if (sessionStorage.getItem("mercBookingToken") !== token) {
                 return;
@@ -455,7 +489,8 @@
     sortFilter.addEventListener("change", renderBookings);
     retryButton.addEventListener("click", loadBookings);
 
-    // Når en anmodning er behandlet i den anden fane, opdateres egne bookinger.
+    // Når bookingAnmodninger.js eller bookingNotifications.js ændrer status,
+    // genindlæses Mine bookinger automatisk uden fuld sidegenindlæsning.
     document.addEventListener("bookings:changed", loadBookings);
 
     loadBookings();

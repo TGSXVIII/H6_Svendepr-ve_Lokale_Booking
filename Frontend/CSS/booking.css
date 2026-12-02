@@ -1,3 +1,4 @@
+/* Filtre og handlinger øverst på bookingoversigten. */
 .bookings-toolbar {
     display: flex;
     justify-content: space-between;
@@ -35,6 +36,7 @@
     font: inherit;
 }
 
+/* Kortene til egne bookinger og bookinganmodninger. */
 .bookings-list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -51,6 +53,7 @@
     overflow-wrap: anywhere;
 }
 
+/* Statusmærkerne bruger forskellige farver til bookingens tilstand. */
 .booking-status {
     align-self: flex-start;
     padding: 7px 12px;
@@ -119,6 +122,7 @@
     cursor: wait;
 }
 
+/* Knapper til skift mellem egne bookinger og anmodninger. */
 .booking-views {
     display: flex;
     flex-wrap: wrap;
@@ -226,6 +230,7 @@
     color: white;
 }
 
+/* Tilpasning af bookingoversigten til små skærme. */
 @media (max-width: 600px) {
     .bookings-toolbar {
         align-items: stretch;

@@ -1,7 +1,9 @@
+// Fjerner login-tokenet fra den aktuelle browserfane.
 function clearLogin() {
     sessionStorage.removeItem("mercBookingToken");
 }
 
+// Kontrollerer, om fanens token findes og endnu ikke er udløbet.
 function hasActiveLogin() {
     const token = sessionStorage.getItem("mercBookingToken");
 

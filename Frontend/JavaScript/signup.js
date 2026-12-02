@@ -1,4 +1,5 @@
 (() => {
+    // Referencer til oprettelsesformularen, dens felter og valideringsbeskeder.
     const signupForm = document.getElementById("signupForm");
     const accountCard = document.querySelector(".account-card");
 
@@ -15,6 +16,7 @@
 
     let submitting = false;
 
+    // Kontrollerer, at brugernavnet ikke kun består af mellemrum.
     function validateUsername() {
         usernameInput.setCustomValidity(
             usernameInput.value.length > 0 &&
@@ -24,6 +26,7 @@
         );
     }
 
+    // Kontrollerer, at den gentagne adgangskode matcher den første.
     function validatePasswordConfirmation() {
         confirmPasswordInput.setCustomValidity(
             confirmPasswordInput.value.length > 0 &&
@@ -33,6 +36,7 @@
         );
     }
 
+    // Kontrollerer adgangskodekravene og opdaterer deres visning.
     function validatePassword() {
         const password = passwordInput.value;
 
@@ -92,6 +96,7 @@
         signupMessage.textContent = "";
     });
 
+    // Opretter kontoen og viser en passende besked ud fra serverens svar.
     signupForm.addEventListener("submit", async event => {
         event.preventDefault();
 
@@ -126,7 +131,8 @@
             );
 
             const response = await fetch(
-                "http://localhost:5265/api/users/Register",
+                // POST /api/users/Register: opretter en ny konto.
+                `${API_BASE_URL}/users/Register`,
                 {
                     method: "POST",
                     headers: {
@@ -137,7 +143,12 @@
             );
 
             if (!response.ok) {
-                if (response.status === 409) {
+                const duplicate = response.status === 409 ||
+                    (response.status === 400 &&
+                        (await response.text()).trim() ===
+                        "Brugernavn eller email er allerede i brug.");
+
+                if (duplicate) {
                     signupMessage.textContent =
                         "Brugernavnet eller e-mailadressen er allerede i brug.";
                 } else if (response.status === 400) {

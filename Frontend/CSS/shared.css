@@ -1,3 +1,4 @@
+/* Grundfarver og regler, der deles af flere sider. */
 :root {
     --brand-blue: #211bb0;
     --brand-blue-dark: #171280;
@@ -189,6 +190,7 @@ button:focus-visible {
     display: none !important;
 }
 
+/* Scrollbars til dialoger og selvstændige lister i begge temaer. */
 :is(dialog:not(.navigation-menu), .scrollable-list) {
     --dialog-scrollbar: #777c91;
     scrollbar-width: thin;
@@ -209,6 +211,7 @@ button:focus-visible {
     padding: 4px;
 }
 
+/* På brede skærme placeres overskriftens handlingsknapper ved siden af teksten. */
 @media (min-width: 1050px) {
     .page-heading {
         display: flex;
@@ -224,6 +227,7 @@ button:focus-visible {
     }
 }
 
+/* Alternativ scrollbar-styling til browsere, der understøtter WebKit-reglerne. */
 @supports selector(::-webkit-scrollbar) {
     :is(dialog:not(.navigation-menu), .scrollable-list) {
         scrollbar-width: auto;
@@ -248,6 +252,7 @@ button:focus-visible {
     }
 }
 
+/* Header med brugeroplysninger og adgang til navigationen. */
 .site-header {
     position: absolute;
     top: 24px;

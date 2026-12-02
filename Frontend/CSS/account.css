@@ -43,6 +43,7 @@
     line-height: 1.5;
 }
 
+/* Adskiller formularen fra alternative login- og oprettelseslinks. */
 .account-divider {
     display: flex;
     align-items: center;

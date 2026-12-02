@@ -1,7 +1,9 @@
 (() => {
+    // Temaet gemmes i browseren; systemets tema bruges, hvis intet er valgt.
     const storageKey = "mercBookingTheme";
     const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 
+    // Henter et gyldigt gemt temavalg, hvis browseren tillader det.
     function getSavedTheme() {
         try {
             const value = localStorage.getItem(storageKey);
@@ -16,6 +18,7 @@
 
     let selectedTheme = getSavedTheme();
 
+    // Tilpasser menuknappens tekst og tilgængelighed til det aktive tema.
     function updateThemeButton() {
         const button = document.getElementById("themeToggle");
 
@@ -31,6 +34,7 @@
         );
     }
 
+    // Anvender temaet på dokumentet og opdaterer knappen.
     function applyTheme(theme) {
         document.documentElement.dataset.theme = theme;
         updateThemeButton();
