@@ -260,6 +260,54 @@ public class UsersController : ControllerBase
         return Ok("Adgangskoden er blevet ændret.");
     }
 
+    [HttpPut("ForgotPassword")]
+    public async Task<IActionResult> ResetPassword(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return BadRequest("Email er påkrævet.");
+
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
+
+        if (user == null)
+            return NotFound("Bruger findes ikke.");
+
+        // Generate a random temporary password
+        const string characters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz1234567890!@#$%";
+        var random = new Random();
+        var temporaryPassword = new string(
+            Enumerable.Range(0, 16)
+                .Select(_ => characters[random.Next(characters.Length)])
+                .ToArray()
+        );
+
+        // Hash the password
+        user.Password = _passwordHasher.HashPassword(user, temporaryPassword);
+
+        await _context.SaveChangesAsync();
+
+        try
+        {
+            // Send email
+            await _emailService.SendEmailAsync(
+                user.Email,
+                "MercBooking - Nulstilling af adgangskode",
+                $"""
+                <h2>Din adgangskode er blevet nulstillet</h2>
+                <p>En administrator har nulstillet din adgangskode.</p>
+                <p>Din nye adgangskode er:</p>
+                <h3>{temporaryPassword}</h3>
+                <p>Du bedes ændre din adgangskode ved næste login.</p>
+                <p>Med venlig hilsen<br>MercBooking</p>
+                """
+            );
+        }catch
+        {
+            return StatusCode(500, "Adgangskoden blev nulstillet, men mailen kunne ikke sendes. midlertidig adgangskode: " + temporaryPassword);
+        }
+
+        return Ok("En mail er blevet sendt til brugeren.");
+    }
+
     [Authorize(Roles = "Admin")]
     [HttpPut("ResetPassword/{id}")]
     public async Task<IActionResult> ResetPassword(int id)
