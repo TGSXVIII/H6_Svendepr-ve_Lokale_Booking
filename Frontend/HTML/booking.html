@@ -46,8 +46,8 @@
 <!-- Visningsknapperne gøres tilgængelige efter brugerens rolle er hentet. -->
 <div class="page-heading">
     <div>
-        <h1>Bookinger</h1>
-        <p>Se dine reservationer og deres status.</p>
+        <h1 id="bookingPageTitle">Mine bookinger</h1>
+        <p id="bookingPageDescription">Se dine godkendte reservationer.</p>
     </div>
 
     <div id="bookingViews" class="booking-views" role="group" aria-label="Vælg visning" hidden>
@@ -67,7 +67,7 @@
             aria-controls="approvalsPanel"
             hidden
         >
-            Bookinganmodninger
+            Mine bookinganmodninger
         </button>
     </div>
 </div>
@@ -83,7 +83,7 @@
 
             <div class="bookings-filters">
                 <div id="bookingStatusFilterContainer" class="bookings-filter">
-                    <label for="bookingStatusFilter">Vis bookinger</label>
+                    <label for="bookingStatusFilter">Vis status</label>
 
                     <select id="bookingStatusFilter">
                         <option value="all">Alle</option>

@@ -10,17 +10,53 @@
     const approvalsPanel = document.getElementById("approvalsPanel");
     const accessMessage = document.getElementById("bookingAccessMessage");
     const statusFilter = document.getElementById("bookingStatusFilter");
+    const statusFilterContainer =
+        document.getElementById("bookingStatusFilterContainer");
+    const pageTitle = document.getElementById("bookingPageTitle");
+    const pageDescription =
+        document.getElementById("bookingPageDescription");
 
     let canReview = false;
+    let isStudent = false;
 
-    // Skifter mellem egne bookinger og anmodninger, hvis rollen tillader det.
+    // Skifter mellem egne bookinger og anmodninger.
     function changeView(showApprovalView) {
-        if (showApprovalView && !canReview) {
-            return;
-        }
+        if (isStudent) {
+            myBookingsPanel.hidden = false;
+            approvalsPanel.hidden = true;
 
-        myBookingsPanel.hidden = showApprovalView;
-        approvalsPanel.hidden = !showApprovalView;
+            if (showApprovalView) {
+                window.MercMyBookings?.showRequests();
+                statusFilterContainer.hidden = false;
+                statusFilter.disabled = false;
+                statusFilter.value = "all";
+                pageTitle.textContent = "Mine bookinganmodninger";
+                pageDescription.textContent =
+                    "Se dine afventende, godkendte, annullerede og afviste bookinganmodninger.";
+            } else {
+                window.MercMyBookings?.showApproved();
+                statusFilterContainer.hidden = true;
+                statusFilter.disabled = true;
+                pageTitle.textContent = "Mine bookinger";
+                pageDescription.textContent =
+                    "Se dine godkendte reservationer.";
+            }
+        } else {
+            myBookingsPanel.hidden = showApprovalView;
+            approvalsPanel.hidden = !showApprovalView;
+            statusFilterContainer.hidden = showApprovalView;
+            statusFilter.disabled = showApprovalView;
+            pageTitle.textContent = showApprovalView
+                ? "Bookinganmodninger"
+                : "Mine bookinger";
+            pageDescription.textContent = showApprovalView
+                ? "Behandl elevernes bookinganmodninger."
+                : "Se dine reservationer og deres status.";
+
+            if (showApprovalView) {
+                MercApprovals.load();
+            }
+        }
 
         showMyBookings.setAttribute("aria-pressed", String(!showApprovalView));
         showApprovals.setAttribute("aria-pressed", String(showApprovalView));
@@ -30,8 +66,6 @@
 
     showApprovals.addEventListener("click", () => {
         changeView(true);
-        // bookingAnmodninger.js leverer listen gennem dette fælles vindueobjekt.
-        MercApprovals.load();
     });
 
     // Henter brugerrollen og tilpasser faner og statusfiltre.
@@ -74,13 +108,33 @@
             }
 
             canReview = ["Teacher", "Admin"].includes(user.role);
+            isStudent = user.role === "Student";
 
             // Giver bookinganmodnings-modulet adgang til at vise og hente data.
             MercApprovals.setAccess(canReview);
 
-            // Elever ser ingen faner.
-            bookingViews.hidden = !canReview;
-            showApprovals.hidden = !canReview;
+            // Elever får to egne faner; lærer/admin får egne bookinger og behandling af alle anmodninger.
+            bookingViews.hidden = false;
+            showApprovals.hidden = false;
+
+            if (isStudent) {
+                statusFilter.value = "all";
+                window.MercMyBookings?.showApproved();
+                statusFilterContainer.hidden = true;
+                statusFilter.disabled = true;
+                pageTitle.textContent = "Mine bookinger";
+                pageDescription.textContent =
+                    "Se dine godkendte reservationer.";
+            } else {
+                window.MercMyBookings?.showAll();
+            }
+            showApprovals.textContent = isStudent
+                ? "Mine bookinganmodninger"
+                : "Bookinganmodninger";
+            showApprovals.setAttribute(
+                "aria-controls",
+                isStudent ? "myBookingsPanel" : "approvalsPanel"
+            );
 
             for (const value of ["pending", "rejected"]) {
                 const option = statusFilter.querySelector(`option[value="${value}"]`);

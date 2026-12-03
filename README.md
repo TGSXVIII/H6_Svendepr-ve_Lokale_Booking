@@ -69,5 +69,4 @@ Frontendens bookingmoduler genindlæser listerne via den fælles DOM-hændelse `
 
 ## Kendte mangler
 
-- "Glemt adgangskode?" på login-siden peger på en side, som endnu ikke er lavet. Der var ikke tid til at færdiggøre funktionen.
 - `Frontend/HTML/accountEdit.html` er tom og er ikke færdiggjort, da der ikke var tid til det.
