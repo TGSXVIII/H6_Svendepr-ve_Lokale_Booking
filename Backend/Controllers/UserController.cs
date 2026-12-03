@@ -302,7 +302,7 @@ public class UsersController : ControllerBase
             );
         }catch
         {
-            return StatusCode(500, "Adgangskoden blev nulstillet, men mailen kunne ikke sendes. midlertidig adgangskode: " + temporaryPassword);
+            return StatusCode(500, "Adgangskoden blev nulstillet, men mailen kunne ikke sendes.");
         }
 
         return Ok("En mail er blevet sendt til brugeren.");
