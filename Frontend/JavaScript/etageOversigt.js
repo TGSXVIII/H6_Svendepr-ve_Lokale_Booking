@@ -236,13 +236,7 @@
                     ? `${room.number} – ${room.name}`
                     : room.number;
 
-            addDetail(
-                "Placering på kortet",
-                `${mapping.mapNumber} · ${floorNames[level - 1]}`
-            );
-
             addDetail("Antal pladser", room.capacity);
-            addDetail("Lokaletype", room.category?.name || "Ikke angivet");
 
             roomContent.hidden = false;
             roomMessage.textContent = "";

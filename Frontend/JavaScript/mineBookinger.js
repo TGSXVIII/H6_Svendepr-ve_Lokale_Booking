@@ -13,6 +13,8 @@
     let bookings = [];
     let loadVersion = 0;
     let stopCurrentLoading = null;
+    let ownView = "all";
+    let isStudent = false;
 
     // Understøtter både enum-tal og tekst fra API'et.
     // Oversætter status fra API'et til en nøgle og en dansk betegnelse.
@@ -45,6 +47,19 @@
         list.replaceChildren();
 
         const visibleBookings = bookings.filter(booking => {
+            if (ownView === "booking") {
+                return booking.type === "booking" &&
+                    getStatus(booking.status).key === "booked";
+            }
+
+            if (ownView === "request") {
+                return booking.type === "request" &&
+                    (
+                        statusFilter.value === "all" ||
+                        getStatus(booking.status).key === statusFilter.value
+                    );
+            }
+
             return statusFilter.value === "all" ||
                 getStatus(booking.status).key === statusFilter.value;
         });
@@ -64,20 +79,21 @@
             return descending ? secondTime - firstTime : firstTime - secondTime;
         });
 
-        if (bookings.length === 0) {
-            message.textContent =
-                "Du har ingen bookinger endnu. Find et lokale for at komme i gang.";
-            return;
-        }
-
         if (visibleBookings.length === 0) {
             message.textContent =
-                "Du har ingen bookinger med den valgte status.";
+                ownView === "request"
+                    ? "Du har ingen bookinganmodninger."
+                    : ownView === "booking"
+                    ? "Du har ingen godkendte bookinger."
+                    : "Du har ingen bookinger med den valgte status.";
             return;
         }
 
-        message.textContent =
-            `Viser ${visibleBookings.length} af dine bookinger.`;
+        message.textContent = ownView === "request"
+            ? `Viser ${visibleBookings.length} bookinganmodninger.`
+            : ownView === "booking"
+                ? `Viser ${visibleBookings.length} godkendte bookinger.`
+                : `Viser ${visibleBookings.length} af dine bookinger.`;
 
         for (const booking of visibleBookings) {
             const card = document.createElement("article");
@@ -268,6 +284,8 @@
                 participantCount: request.participantCount
             }));
 
+            // getCurrentUserRequests returnerer kun den aktuelle brugers anmodninger.
+            // Vis dem sammen med brugerens direkte bookinger i Mine bookinger.
             bookings = [...ownBookings, ...ownRequests];
 
             statusFilter.disabled = false;
@@ -492,6 +510,28 @@
     // Når bookingAnmodninger.js eller bookingNotifications.js ændrer status,
     // genindlæses Mine bookinger automatisk uden fuld sidegenindlæsning.
     document.addEventListener("bookings:changed", loadBookings);
+
+    // booking.js bruger denne lille listekontrol til elevfanerne.
+    window.MercMyBookings = Object.freeze({
+        showAll() {
+            isStudent = false;
+            ownView = "all";
+            statusFilter.value = "all";
+            renderBookings();
+        },
+        showApproved() {
+            isStudent = true;
+            ownView = "booking";
+            statusFilter.value = "all";
+            renderBookings();
+        },
+        showRequests() {
+            isStudent = true;
+            ownView = "request";
+            statusFilter.value = "all";
+            renderBookings();
+        }
+    });
 
     loadBookings();
 })();
