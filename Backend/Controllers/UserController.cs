@@ -266,7 +266,7 @@ public class UsersController : ControllerBase
         if (string.IsNullOrWhiteSpace(email))
             return BadRequest("Email er påkrævet.");
 
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
 
         if (user == null)
             return NotFound("Bruger findes ikke.");
@@ -293,7 +293,7 @@ public class UsersController : ControllerBase
                 "MercBooking - Nulstilling af adgangskode",
                 $"""
                 <h2>Din adgangskode er blevet nulstillet</h2>
-                <p>En administrator har nulstillet din adgangskode.</p>
+                <p>Dette forgik via forgotten password-funktionen.</p>
                 <p>Din nye adgangskode er:</p>
                 <h3>{temporaryPassword}</h3>
                 <p>Du bedes ændre din adgangskode ved næste login.</p>
